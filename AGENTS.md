@@ -29,3 +29,94 @@ release. Add a tool name to select part of the graph. For example, run
 - [ ] If setup, runtime, or package-manager behavior looks wrong, run `vp env doctor` and include its output when asking for help.
 
 <!--VITE PLUS END-->
+
+# Design System
+
+This is a desktop POS app (Tauri 2 + React 19). Every screen must look like part of one product. These rules apply to all UI code; `vp check` enforces the import rules.
+
+## Stack facts
+
+- **shadcn/ui, `base-nova` style, built on Base UI (not Radix).** Primitives live in `src/components/ui/`. Composition uses the `render` prop, not `asChild`:
+  `<TooltipTrigger render={<Button size="icon-sm" />} />`.
+- **Tailwind CSS v4, CSS-first.** All tokens are CSS variables in `src/styles/App.css` (`:root` + `.dark`), mapped in `@theme inline`. There is no `tailwind.config.js`.
+- **Icons:** `@tabler/icons-react` only.
+- **Class merging:** `import { cn } from "cn"`.
+- **Theme:** `useTheme()` from `@/components/theme-provider` (`light` | `dark` | `system`).
+
+## 1. Use shadcn components first
+
+- Before building any UI element, check `src/components/ui/`. If it exists there, use it.
+- Missing component → add it with the CLI: `vpx shadcn add <name>`. Do not hand-write a look-alike.
+- In feature code, never use raw `<button>`, `<input>`, `<select>`, `<textarea>`, `<dialog>`, `<table>` or custom popovers/menus. Use `Button`, `Input`, `InputGroup`, `Select`/`NativeSelect`/`Combobox`, `Textarea`, `Dialog`/`Sheet`/`Drawer`, `Table`, `Popover`, `DropdownMenu`, `ContextMenu`.
+- Never import `@base-ui/react` or `@radix-ui/*` outside `src/components/ui/` (lint error).
+- Edit files in `src/components/ui/` only for **app-wide** changes (e.g. a new `cva` variant used in several places). For one-off tweaks, pass `className` at the call site.
+- If a pattern repeats in 2+ features, extract it to `src/components/<name>.tsx`, built from `ui/` primitives.
+
+## 2. Use tokens, never raw values
+
+- **Colors: semantic tokens only.** `bg-background`, `bg-card`, `bg-muted`, `bg-primary`, `text-foreground`, `text-muted-foreground`, `border-border`, `ring-ring`, `text-destructive`, `bg-sidebar`.
+  - Status: `success` (paid, in stock), `warning` (low stock, pending), `info`, `destructive` (void, error, refund). Use tinted surfaces like `bg-success/10 text-success`.
+  - Not allowed: hex/rgb/oklch in classNames or styles, Tailwind palette colors (`bg-blue-500`, `text-gray-400`), `bg-white`/`bg-black`.
+  - Need a new color? Add a variable to both `:root` and `.dark` in `App.css`, map it in `@theme inline`, then use it.
+- **Dark mode is automatic through tokens.** Don't add `dark:` color overrides in feature code. (`dark:` inside `ui/` is fine.)
+- **Spacing and sizing:** the Tailwind scale (`p-4`, `gap-2`, `h-9`, `size-4`, `w-17`). Avoid arbitrary values (`p-[13px]`, `h-[18px]`). When the IDE suggests a canonical class, use it. Arbitrary values only for layout math, e.g. `w-[min(440px,38vw)]`.
+- **Radius:** `rounded-sm|md|lg|xl` (driven by `--radius`). No `rounded-[7px]`.
+- **Typography:** `text-xs` (meta, badges), `text-sm` (default UI text), `text-base`, `text-lg`/`text-xl` (section titles), `text-2xl`+ (page titles, big totals). Weights: `font-normal`, `font-medium`, `font-semibold`. Use `tabular-nums` for prices, quantities and totals.
+- **Icons:** `size-4` by default, `size-3.5` in dense or small controls, `size-5` for emphasis. Icons in a `Button` size themselves automatically.
+- **Elevation:** borders first (`border`, `border-b`), then `shadow-xs`/`shadow-sm`. No heavy shadows or gradients.
+
+## 3. Layout and app shell
+
+- `App.tsx` owns the shell: `TitleBar` on top, content below. The root is `h-screen overflow-hidden`, so **each page scrolls its own region** (`ScrollArea` or `overflow-auto`). The body never scrolls.
+- Never put content or interactive elements on top of the title bar. Its drag behavior skips `button, a, input, [role=button], [data-no-drag]`.
+- Design for the minimum window (900×600) up to full screen. Use `flex`/`grid` with `min-w-0` and `truncate`. Avoid fixed widths for content.
+- Page structure: page header (title + primary action on the right), then content. Standard page padding is `p-6`, with `gap-4`/`gap-6` between sections.
+- Navigation: use the `Sidebar` component. Use `ResizablePanelGroup` for split views like the cart and product grid.
+
+## 4. POS-specific usability
+
+- **Touch-friendly:** primary checkout actions use `size="lg"` (or bigger). Keep spacing between tap targets at `gap-2` or more.
+- **Keyboard-first:** every frequent action has a shortcut. Show it with `Kbd` in tooltips and menus, and register it in the ⌘K command palette (`title-bar.tsx`). Use `⌘` on macOS and `Ctrl` elsewhere (`modKey` from `use-app-window.ts`).
+- **Money:** never format by hand. Use `Intl.NumberFormat` through one shared helper in `src/lib/format.ts`; create it when first needed. Show money with `tabular-nums`, right-aligned in tables.
+- **Dates:** `date-fns`.
+
+## 5. Every state is designed
+
+- **Loading:** `Skeleton` matching the final layout (`Spinner` only inside buttons or small inline spots).
+- **Empty:** `Empty`, with an icon, a one-line explanation and a primary action.
+- **Error:** `Alert variant="destructive"` with a retry option.
+- **Feedback:** `toast` for completed actions. Never use `alert()`.
+- **Destructive actions** (void sale, delete product, refund) must be confirmed with `AlertDialog`, using a `destructive` button.
+- **Disabled and pending:** disable the button and show a `Spinner` inside it. Don't hide the button.
+
+## 6. Forms
+
+- Build forms from `Field`, `Label`, `Input`/`InputGroup`, `Select`, `Checkbox`, `Switch`, `RadioGroup`, `Textarea`.
+- Mark invalid fields with `aria-invalid` (the components style it). Show the error message under the field.
+- The primary submit button goes last (bottom-right). Secondary actions use `variant="outline"` or `"ghost"`.
+
+## 7. Accessibility
+
+- Every icon-only button needs an `aria-label` and a `Tooltip`.
+- **Cursors:** everything clickable shows a pointer and anything disabled shows not-allowed. Both come from global rules in `App.css` (`@layer base`), so don't add `cursor-pointer` per component. Never put `cursor-default` on an interactive element; it overrides the global rule. Custom clickable elements need a proper role (`role="button"`, etc.) to get the pointer.
+- Never remove focus styles. Everything must work with the keyboard alone.
+- Don't use color as the only signal: pair status colors with text or an icon (e.g. a `Badge` that says "Paid").
+- Check contrast in **both** light and dark themes.
+
+## 8. Code structure
+
+- File names in kebab-case. Components in PascalCase, using named exports.
+- `src/components/ui/`: shadcn primitives only.
+- `src/components/`: shared app components (title bar, theme, app-wide patterns).
+- `src/features/<feature>/`: feature screens and their local components and hooks (e.g. `features/checkout/`).
+- `src/hooks/use-*.ts`: shared hooks. `src/lib/`: pure helpers.
+- Import with the `@/` alias, never long relative paths into `components/ui`.
+- Talk to Tauri (`@tauri-apps/api`) through small wrappers or hooks, like `use-app-window.ts`. Keep the UI working in plain `vp run dev` (browser) by checking `isDesktop`.
+
+## Done checklist for UI changes
+
+- [ ] Only `ui/` components and semantic tokens; no raw colors or arbitrary sizes.
+- [ ] Looks right in light **and** dark, at 900×600 **and** full screen.
+- [ ] Loading, empty and error states handled; destructive actions confirmed.
+- [ ] Icon buttons have labels and tooltips; works with the keyboard.
+- [ ] `vp check` passes.
