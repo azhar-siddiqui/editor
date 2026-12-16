@@ -1,12 +1,15 @@
 import type { Column, Table } from "@tanstack/react-table";
 import { IconCalendar } from "@tabler/icons-react";
 import { format } from "date-fns";
-import type { DateRange } from "react-day-picker";
 
-import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  DateRangePicker,
+  DateRangePickerCalendar,
+  DateRangePickerContent,
+  DateRangePickerTrigger,
+} from "@/components/ui/date-range-picker";
 import { Separator } from "@/components/ui/separator";
+import { dayPresets, dayToMs, rangePresets, toPickerRange } from "@/lib/data-table/date-values";
 import { getColumnFilter, setColumnFilter } from "@/lib/data-table/filter-feature";
 import { getColumnLabel } from "@/lib/data-table/values";
 
@@ -22,8 +25,6 @@ function parseDate(value: string | undefined) {
   const ms = Number(value);
   return Number.isFinite(ms) ? new Date(ms) : undefined;
 }
-
-const toValue = (date: Date | undefined) => (date ? String(date.getTime()) : "");
 
 /** A single day (`date`) or a range (`dateRange`), stored as epoch-ms filter values. */
 export function DataTableDateFilter<TData>({
@@ -41,7 +42,18 @@ export function DataTableDateFilter<TData>({
   const from = ownsFilter ? parseDate(values[0]) : undefined;
   const to = ownsFilter && multiple ? parseDate(values[1]) : undefined;
 
-  const clear = () => setColumnFilter(table, column.id, null);
+  const onValueChange = (range: { from: string; to?: string } | null) => {
+    if (!range) setColumnFilter(table, column.id, null);
+    else if (multiple) {
+      setColumnFilter(table, column.id, {
+        operator: "isBetween",
+        variant,
+        value: [dayToMs(range.from), dayToMs(range.to)],
+      });
+    } else {
+      setColumnFilter(table, column.id, { operator: "eq", variant, value: dayToMs(range.from) });
+    }
+  };
 
   let summary: string | undefined;
   if (from && to) summary = `${format(from, "MMM d")} – ${format(to, "MMM d, yyyy")}`;
@@ -49,8 +61,22 @@ export function DataTableDateFilter<TData>({
   else if (to) summary = `Until ${format(to, "PP")}`;
 
   return (
-    <Popover>
-      <PopoverTrigger render={<Button variant="outline" size="sm" className="border-dashed" />}>
+    <DateRangePicker
+      mode={multiple ? "range" : "single"}
+      label={`Filter ${title}`}
+      value={ownsFilter ? toPickerRange(values[0], multiple ? values[1] : undefined) : null}
+      onValueChange={onValueChange}
+      presets={multiple ? rangePresets() : dayPresets()}
+      showSummary={false}
+      // Moves focus to the active day when the popover opens.
+      // oxlint-disable-next-line jsx-a11y/no-autofocus
+      autoFocus
+    >
+      <DateRangePickerTrigger
+        size="sm"
+        className="border-dashed font-medium"
+        aria-label={summary ? `${title}: ${summary}` : title}
+      >
         <IconCalendar data-icon="inline-start" />
         {title}
         {summary && (
@@ -59,48 +85,10 @@ export function DataTableDateFilter<TData>({
             <span className="font-normal tabular-nums">{summary}</span>
           </>
         )}
-      </PopoverTrigger>
-      <PopoverContent aria-label={`Filter ${title}`} className="w-auto p-0" align="start">
-        {multiple ? (
-          <Calendar
-            mode="range"
-            numberOfMonths={2}
-            defaultMonth={from}
-            selected={{ from, to }}
-            onSelect={(range: DateRange | undefined) =>
-              range?.from || range?.to
-                ? setColumnFilter(table, column.id, {
-                    operator: "isBetween",
-                    variant,
-                    value: [toValue(range.from), toValue(range.to)],
-                  })
-                : clear()
-            }
-          />
-        ) : (
-          <Calendar
-            mode="single"
-            defaultMonth={from}
-            selected={from}
-            onSelect={(date: Date | undefined) =>
-              date
-                ? setColumnFilter(table, column.id, {
-                    operator: "eq",
-                    variant,
-                    value: toValue(date),
-                  })
-                : clear()
-            }
-          />
-        )}
-        {summary && (
-          <div className="border-t p-2">
-            <Button variant="ghost" size="sm" className="w-full" onClick={clear}>
-              Clear filter
-            </Button>
-          </div>
-        )}
-      </PopoverContent>
-    </Popover>
+      </DateRangePickerTrigger>
+      <DateRangePickerContent aria-label={`Filter ${title}`}>
+        <DateRangePickerCalendar className="w-full rounded-none border-0 bg-transparent" />
+      </DateRangePickerContent>
+    </DateRangePicker>
   );
 }

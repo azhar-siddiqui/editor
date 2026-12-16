@@ -5,7 +5,7 @@ import { format } from "date-fns";
 import { useState, type ComponentProps } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
 import {
   Command,
   CommandEmpty,
@@ -29,6 +29,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useDebouncedCallback } from "@/hooks/use-debounced-callback";
+import { dayPresets, dayToMs, rangePresets, toPickerRange } from "@/lib/data-table/date-values";
 import { isValuelessOperator, RELATIVE_DATE_PRESETS } from "@/lib/data-table/filter-operators";
 import type { ColumnFilterRule, Option } from "@/lib/data-table/types";
 import { formatNumber } from "@/lib/format";
@@ -363,8 +364,6 @@ function parseDate(value: string | undefined) {
   return Number.isFinite(ms) ? new Date(ms) : undefined;
 }
 
-const toValue = (date: Date | undefined) => (date ? String(date.getTime()) : "");
-
 function DatePicker({
   label,
   range,
@@ -421,21 +420,16 @@ function DateCalendar({
   value: string[];
   onChange: (value: string | string[]) => void;
 }) {
-  const from = parseDate(value[0]);
-  const to = range ? parseDate(value[1]) : undefined;
-  return range ? (
-    <Calendar
-      mode="range"
-      defaultMonth={from}
-      selected={{ from, to }}
-      onSelect={(next) => onChange([toValue(next?.from), toValue(next?.to)])}
-    />
-  ) : (
-    <Calendar
-      mode="single"
-      defaultMonth={from}
-      selected={from}
-      onSelect={(next) => onChange(toValue(next))}
+  return (
+    <DateRangePicker
+      mode={range ? "range" : "single"}
+      value={toPickerRange(value[0], range ? value[1] : undefined)}
+      onValueChange={(next) =>
+        range ? onChange([dayToMs(next?.from), dayToMs(next?.to)]) : onChange(dayToMs(next?.from))
+      }
+      presets={range ? rangePresets() : dayPresets()}
+      showSummary={false}
+      className="rounded-none border-0 bg-transparent"
     />
   );
 }
