@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "cn";
 import {
   IconBuildingStore,
@@ -13,6 +13,7 @@ import {
 import { AppearanceMenu } from "@/components/appearance/appearance-menu";
 import { useLayout } from "@/components/appearance/appearance-provider";
 import { NAV_ITEMS, pageShortcut } from "@/components/navigation";
+import { usePaletteGroups } from "@/hooks/use-command-registry";
 import { useNavigation } from "@/hooks/use-navigation";
 import { useTheme } from "@/components/theme-provider";
 import { Button } from "@/components/ui/button";
@@ -176,13 +177,30 @@ function CommandPalette({
 }) {
   const { setTheme } = useTheme();
   const { navigate } = useNavigation();
+  const pageGroups = Object.entries(usePaletteGroups());
   const run = (fn: () => void) => () => {
     onOpenChange(false);
     fn();
   };
+  // Screen commands often move focus (open a menu, focus a search box), so they run once the
+  // palette has closed and handed focus back.
+  const afterClose = useRef<(() => void) | null>(null);
+  const runAfterClose = (fn: () => void) => () => {
+    afterClose.current = fn;
+    onOpenChange(false);
+  };
 
   return (
-    <CommandDialog open={open} onOpenChange={onOpenChange}>
+    <CommandDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      onOpenChangeComplete={(isOpen) => {
+        if (isOpen) return;
+        const fn = afterClose.current;
+        afterClose.current = null;
+        fn?.();
+      }}
+    >
       <Command>
         <CommandInput placeholder="Type a command or search…" />
         <CommandList>
@@ -202,6 +220,24 @@ function CommandPalette({
               );
             })}
           </CommandGroup>
+          {pageGroups.map(([key, group]) => (
+            <CommandGroup key={key} heading={group.heading}>
+              {/* Only what can run right now, e.g. no "Clear selection" without a selection. */}
+              {group.commands
+                .filter((command) => !command.disabled)
+                .map((command) => (
+                  <CommandItem
+                    key={command.id}
+                    value={`${group.heading} ${command.label}`}
+                    keywords={command.keywords}
+                    onSelect={runAfterClose(command.run)}
+                  >
+                    {command.icon && <command.icon />} {command.label}
+                    {command.shortcut && <CommandShortcut>{command.shortcut}</CommandShortcut>}
+                  </CommandItem>
+                ))}
+            </CommandGroup>
+          ))}
           <CommandGroup heading="Appearance">
             <CommandItem onSelect={run(() => setTheme("light"))}>
               <IconSun /> Light theme

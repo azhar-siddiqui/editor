@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import { RouterProvider } from "@tanstack/react-router";
 import { AppearanceProvider } from "@/components/appearance/appearance-provider";
 import { ThemeProvider } from "@/components/theme-provider";
+import { Toaster } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { appWindow } from "@/components/title-bar/use-app-window";
 import { router } from "@/router";
@@ -13,7 +14,9 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
     <ThemeProvider defaultTheme="dark" storageKey="pos-ui-theme">
       <AppearanceProvider>
         <TooltipProvider>
-          <RouterProvider router={router} />
+          <Toaster>
+            <RouterProvider router={router} />
+          </Toaster>
         </TooltipProvider>
       </AppearanceProvider>
     </ThemeProvider>

@@ -9,7 +9,7 @@ export function LayoutPreview({ layout }: { layout: LayoutId }) {
     <div
       aria-hidden
       className={cn(
-        "relative flex aspect-[4/3] w-full overflow-hidden rounded-sm ring-1 ring-border",
+        "relative flex aspect-4/3 w-full overflow-hidden rounded-sm ring-1 ring-border",
         layout === "topnav" ? "flex-col" : "flex-row",
         layout === "inset" ? chrome : "bg-background",
       )}

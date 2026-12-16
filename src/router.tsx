@@ -11,7 +11,9 @@ import { ErrorPage } from "@/components/error-page";
 import { NAV_ITEMS, pagePath, type PageId } from "@/components/navigation";
 import { NotFoundPage } from "@/components/not-found-page";
 import { PagePlaceholder } from "@/components/page-placeholder";
+import { CustomersPage } from "@/features/customers/customers-page";
 import { DashboardPage } from "@/features/dashboard/dashboard-page";
+import { TasksPage } from "@/features/tasks/tasks-page";
 import { lastPage } from "@/hooks/use-navigation";
 
 /** The app shell (title bar, nav, scroll region). Pages render in its <Outlet />. */
@@ -35,6 +37,18 @@ const dashboardRoute = createRoute({
   component: DashboardPage,
 });
 
+const customersRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/customers",
+  component: CustomersPage,
+});
+
+const tasksRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/tasks",
+  component: TasksPage,
+});
+
 /** A page that isn't built yet. Replace with a real route as each feature lands. */
 function placeholderRoute<const Id extends PageId>(id: Id) {
   const item = NAV_ITEMS.find((navItem) => navItem.id === id)!;
@@ -50,10 +64,11 @@ const routeTree = rootRoute.addChildren([
   dashboardRoute,
   placeholderRoute("register"),
   placeholderRoute("orders"),
-  placeholderRoute("customers"),
+  customersRoute,
   placeholderRoute("products"),
   placeholderRoute("inventory"),
   placeholderRoute("reports"),
+  tasksRoute,
   placeholderRoute("settings"),
 ]);
 

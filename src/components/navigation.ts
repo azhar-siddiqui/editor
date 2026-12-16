@@ -2,6 +2,7 @@ import {
   IconCash,
   IconChartBar,
   IconLayoutDashboard,
+  IconListCheck,
   IconPackage,
   IconReceipt,
   IconSettings,
@@ -19,6 +20,7 @@ export type PageId =
   | "products"
   | "inventory"
   | "reports"
+  | "tasks"
   | "settings";
 
 /** A page's route path. Every page lives at `/<id>` (see `src/router.tsx`). */
@@ -43,6 +45,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: "products", title: "Products", icon: IconTags },
       { id: "inventory", title: "Inventory", icon: IconPackage },
       { id: "reports", title: "Reports", icon: IconChartBar },
+      { id: "tasks", title: "Tasks", icon: IconListCheck },
       { id: "settings", title: "Settings", icon: IconSettings },
     ],
   },

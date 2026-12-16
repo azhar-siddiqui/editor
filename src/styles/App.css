@@ -161,8 +161,19 @@
 }
 
 @layer base {
+  /* Keep these two rules apart. `outline-ring/50` compiles to a nested `@supports` block, and
+     the dev server serves CSS nesting as written. WebKit (the Tauri window on macOS) then drops
+     a `border-color` in the same rule, so bare `border`/`border-t` paint in the text color.
+     The selectors differ on purpose: identical ones get merged back into one rule. */
+  *,
+  ::before,
+  ::after,
+  ::backdrop,
+  ::file-selector-button {
+    @apply border-border;
+  }
   * {
-    @apply border-border outline-ring/50;
+    @apply outline-ring/50;
   }
   html {
     @apply font-sans;

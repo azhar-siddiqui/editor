@@ -7,11 +7,15 @@ function TooltipProvider({ delay = 0, ...props }: TooltipPrimitive.Provider.Prop
   return <TooltipPrimitive.Provider data-slot="tooltip-provider" delay={delay} {...props} />;
 }
 
-function Tooltip({ ...props }: TooltipPrimitive.Root.Props) {
+function Tooltip<Payload = unknown>({ ...props }: TooltipPrimitive.Root.Props<Payload>) {
   return <TooltipPrimitive.Root data-slot="tooltip" {...props} />;
 }
 
-function TooltipTrigger({ ...props }: TooltipPrimitive.Trigger.Props) {
+/** One tooltip for many triggers (`handle` on both); see `createDropdownMenuHandle`. */
+const createTooltipHandle = TooltipPrimitive.createHandle;
+type TooltipHandle<Payload> = TooltipPrimitive.Handle<Payload>;
+
+function TooltipTrigger<Payload = unknown>({ ...props }: TooltipPrimitive.Trigger.Props<Payload>) {
   return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />;
 }
 
@@ -50,4 +54,5 @@ function TooltipContent({
   );
 }
 
-export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider };
+export type { TooltipHandle };
+export { createTooltipHandle, Tooltip, TooltipTrigger, TooltipContent, TooltipProvider };
