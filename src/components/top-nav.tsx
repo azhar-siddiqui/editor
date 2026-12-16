@@ -11,6 +11,8 @@ export function TopNav() {
   return (
     <nav
       aria-label="Main"
+      // Hidden-scrollbar horizontal strip for narrow windows, not a scroll region.
+      // oxlint-disable-next-line design/no-native-scroll
       className="no-scrollbar flex h-11 shrink-0 items-center gap-1 overflow-x-auto border-b border-sidebar-border bg-sidebar px-3"
     >
       {NAV_GROUPS.map((group, i) => (

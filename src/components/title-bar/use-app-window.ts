@@ -30,8 +30,9 @@ export function useWindowState(): WindowState {
     const win = getCurrentWindow();
     let disposed = false;
     const unlisteners: Array<() => void> = [];
-    const track = (p: Promise<() => void>) =>
-      p.then((fn) => (disposed ? fn() : unlisteners.push(fn)));
+    const track = (p: Promise<() => void>) => {
+      void p.then((fn) => (disposed ? fn() : unlisteners.push(fn)));
+    };
 
     const sync = async () => {
       const [maximized, fullscreen, focused] = await Promise.all([
@@ -60,4 +61,10 @@ export const appWindow = {
   toggleMaximize: () => isDesktop && void getCurrentWindow().toggleMaximize(),
   close: () => isDesktop && void getCurrentWindow().close(),
   startDragging: () => isDesktop && void getCurrentWindow().startDragging(),
+  /** Show and focus the window. It starts hidden (tauri.conf.json) to avoid an unstyled frame. */
+  reveal: () => {
+    if (!isDesktop) return;
+    const win = getCurrentWindow();
+    void win.show().then(() => win.setFocus());
+  },
 };

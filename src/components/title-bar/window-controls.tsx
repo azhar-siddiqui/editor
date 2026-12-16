@@ -33,7 +33,10 @@ export function WindowControls({ platform, maximized, focused }: Props) {
             onClick={onClick}
             className={cn(
               "h-full w-11.5 rounded-none text-foreground/80 active:not-aria-[haspopup]:translate-y-0",
-              close && "hover:bg-destructive hover:text-white dark:hover:bg-destructive",
+              close &&
+                // dark:hover:bg-destructive outranks the ghost variant's own dark:hover:bg-muted/50.
+                // oxlint-disable-next-line design/no-dark-variant
+                "hover:bg-destructive hover:text-destructive-foreground dark:hover:bg-destructive",
             )}
           >
             <Icon className="size-4" stroke={1.25} />

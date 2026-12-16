@@ -1,4 +1,5 @@
 import { format } from "date-fns";
+import { useState } from "react";
 import {
   IconCash,
   IconDownload,
@@ -23,6 +24,8 @@ const change = (now: number, before: number) => (now - before) / before;
 
 export function DashboardPage() {
   const layout = useLayout();
+  // Read the clock once per mount, not on every render.
+  const [now] = useState(() => new Date());
   const avgOrder = today.revenue / today.orders;
   const avgOrderYesterday = yesterday.revenue / yesterday.orders;
 
@@ -40,7 +43,7 @@ export function DashboardPage() {
         )}
         <div className="min-w-0 flex-1">
           <h1 className="text-xl font-semibold tracking-tight">Dashboard</h1>
-          <p className="text-sm text-muted-foreground">{format(new Date(), "EEEE, MMMM d")}</p>
+          <p className="text-sm text-muted-foreground">{format(now, "EEEE, MMMM d")}</p>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline">

@@ -12,7 +12,7 @@ import { useNavigation, useNavigationShortcuts } from "@/hooks/use-navigation";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 
 /** The app shell. The router renders it as the root route; pages fill the <Outlet />. */
-function App() {
+export function App() {
   const layout = useLayout();
   const { current } = useNavigation();
   useNavigationShortcuts();
@@ -47,5 +47,3 @@ function App() {
     </div>
   );
 }
-
-export default App;

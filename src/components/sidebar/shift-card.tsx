@@ -9,6 +9,8 @@ export const SHIFT = { openedAt: "8:00 AM", cashInDrawer: 1240.5, sales: 359 };
 /** Current register shift, shown above the user menu. Hidden when the sidebar is icon-only. */
 export function ShiftCard() {
   return (
+    // The tint over the sidebar needs a lighter touch in dark mode.
+    // oxlint-disable-next-line design/no-dark-variant
     <div className="grid gap-3 rounded-lg border border-sidebar-border bg-background/60 p-3 text-xs group-data-[collapsible=icon]:hidden dark:bg-background/30">
       <div className="flex items-center gap-2">
         <span className="relative flex size-2">

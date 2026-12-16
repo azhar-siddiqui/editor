@@ -1,0 +1,12 @@
+# Conventional Commits: `type(scope)!: summary`, e.g. `feat(checkout): add split payments`.
+first_line=$(head -n 1 "$1")
+case "$first_line" in
+  Merge\ *|Revert\ *|fixup!\ *|squash!\ *) exit 0 ;;
+esac
+pattern='^(feat|fix|perf|refactor|style|test|docs|build|ci|chore|revert)(\([a-z0-9._/-]+\))?!?: .+'
+if ! printf '%s' "$first_line" | grep -Eq "$pattern"; then
+  echo "commit-msg: \"$first_line\"" >&2
+  echo "Use Conventional Commits: type(scope)?: summary" >&2
+  echo "Types: feat fix perf refactor style test docs build ci chore revert" >&2
+  exit 1
+fi

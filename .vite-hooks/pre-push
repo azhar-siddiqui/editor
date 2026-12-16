@@ -1,0 +1,3 @@
+# Full check and tests before anything leaves this machine. CI runs the same, plus the build.
+vp check
+vp test

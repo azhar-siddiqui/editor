@@ -64,6 +64,8 @@ export function TitleBar({ title = "POS", subtitle = "Main Register" }: TitleBar
 
   return (
     <>
+      {/* Mouse-only window drag region; every control inside it is a real, focusable button. */}
+      {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions */}
       <header
         onMouseDown={onMouseDown}
         className={cn(

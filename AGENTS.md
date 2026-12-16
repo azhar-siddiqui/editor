@@ -36,7 +36,7 @@ release. Add a tool name to select part of the graph. For example, run
 
 # Design System
 
-This is a desktop POS app (Tauri 2 + React 19). Every screen must look like part of one product. These rules apply to all UI code; `vp check` enforces the import rules.
+This is a desktop POS app (Tauri 2 + React 19). Every screen must look like part of one product. These rules apply to all UI code; most of them are enforced by `vp check` (see **Guardrails** below).
 
 ## Stack facts
 
@@ -73,7 +73,7 @@ This is a desktop POS app (Tauri 2 + React 19). Every screen must look like part
 
 ## 3. Layout and app shell
 
-- `App.tsx` owns the shell: `TitleBar` on top, content below. The root is `h-screen overflow-hidden`, so **each page scrolls its own region** with shadcn `ScrollArea` (never a bare `overflow-auto` on a page or panel; native scrollbars are only fine inside small widgets like a `<select>`). The body never scrolls.
+- `app.tsx` owns the shell: `TitleBar` on top, content below. The root is `h-screen overflow-hidden`, so **each page scrolls its own region** with shadcn `ScrollArea` (never a bare `overflow-auto` on a page or panel; native scrollbars are only fine inside small widgets like a `<select>`). The body never scrolls.
 - Never put content or interactive elements on top of the title bar. Its drag behavior skips `button, a, input, [role=button], [data-no-drag]`.
 - Design for the minimum window (900×600) up to full screen. Use `flex`/`grid` with `min-w-0` and `truncate`. Avoid fixed widths for content.
 - Page structure: page header (title + primary action on the right), then content. Standard page padding is `p-6`, with `gap-4`/`gap-6` between sections.
@@ -119,10 +119,33 @@ This is a desktop POS app (Tauri 2 + React 19). Every screen must look like part
 - Import with the `@/` alias, never long relative paths into `components/ui`.
 - Talk to Tauri (`@tauri-apps/api`) through small wrappers or hooks, like `use-app-window.ts`. Keep the UI working in plain `vp run dev` (browser) by checking `isDesktop`.
 
+## Guardrails (what enforces these rules)
+
+| Where                           | What runs                                                                          |
+| ------------------------------- | ---------------------------------------------------------------------------------- |
+| Editor                          | Oxc format + fix on save (`.vscode/settings.json`)                                 |
+| Claude Code                     | `.claude/hooks/lint-edited-file.sh` lints every file an agent edits                |
+| `pre-commit`                    | `vp staged`: format, fix, lint and type-check staged files                         |
+| `commit-msg`                    | Conventional Commits: `type(scope)?: summary`                                      |
+| `pre-push`                      | `vp check` + `vp test`                                                             |
+| CI (`.github/workflows/ci.yml`) | `vp check`, `vp test`, `vp build`; `cargo fmt --check`, `cargo clippy -D warnings` |
+
+- **Lint config** is the `lint` block in `vite.config.ts`: type-aware checks, React hooks, a11y, `no-floating-promises`, `switch-exhaustiveness-check`, kebab-case file names, named exports only, no import cycles, and the restricted imports (Base UI/Radix outside `ui/`, other icon/class/date libraries, `@tauri-apps/*` outside wrappers, deep `../../` imports).
+- **Design rules** are a local Oxlint plugin, `lint/design-system.js` (tests next to it). The `design/*` rules: `no-raw-elements`, `no-raw-colors` (palette classes, hex/rgb/oklch in classes and `style`), `no-dark-variant` (color utilities), `no-arbitrary-values` (lengths, radius, fonts), `no-cursor-classes`, `no-native-scroll`, `no-heavy-elevation`, `icon-button-label`, `no-manual-number-format`. They read `className`, `cn()`/`cva()` arguments and `*_CLASS` constants. `src/components/ui/` is exempt.
+- **TypeScript** is strict, plus `noUncheckedIndexedAccess`, `noImplicitReturns` and `noImplicitOverride`.
+- **Runtime:** a page that throws renders `ErrorPage` inside the shell (`defaultErrorComponent` in `router.tsx`). The Tauri webview has a strict CSP (`tauri.conf.json`); loading anything from a new origin means adding it there.
+- **Escape hatch:** when a rule is wrong for one spot, disable it on that line only and say why in a comment above it:
+  ```tsx
+  // Swatch previews the raw accent color.
+  // oxlint-disable-next-line design/no-raw-colors
+  ```
+  Never disable a rule for a whole file, and never edit `vite.config.ts` to silence a rule for feature code. If a rule keeps getting in the way, fix the rule (and its tests).
+- Adding a design rule: add it to `lint/design-system.js` with tests in `lint/design-system.test.ts`, enable it in `vite.config.ts`, and document it here.
+
 ## Done checklist for UI changes
 
 - [ ] Only `ui/` components and semantic tokens; no raw colors or arbitrary sizes.
 - [ ] Looks right in light **and** dark, at 900×600 **and** full screen.
 - [ ] Loading, empty and error states handled; destructive actions confirmed.
 - [ ] Icon buttons have labels and tooltips; works with the keyboard.
-- [ ] `vp check` passes.
+- [ ] `vp check` and `vp test` pass.

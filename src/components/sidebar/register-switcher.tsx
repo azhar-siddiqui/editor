@@ -20,8 +20,9 @@ import {
 } from "@/components/ui/sidebar";
 
 // Sample registers. Replace with the store's real registers.
+const DEFAULT_REGISTER = { id: "main", name: "Main Register", location: "Downtown store" };
 const REGISTERS = [
-  { id: "main", name: "Main Register", location: "Downtown store" },
+  DEFAULT_REGISTER,
   { id: "two", name: "Register 2", location: "Downtown store" },
   { id: "express", name: "Express Lane", location: "Downtown store" },
 ];
@@ -29,8 +30,8 @@ const REGISTERS = [
 /** Sidebar header: which register this device is selling on, with a switcher. */
 export function RegisterSwitcher() {
   const { isMobile } = useSidebar();
-  const [activeId, setActiveId] = useState(REGISTERS[0].id);
-  const active = REGISTERS.find((r) => r.id === activeId) ?? REGISTERS[0];
+  const [activeId, setActiveId] = useState(DEFAULT_REGISTER.id);
+  const active = REGISTERS.find((r) => r.id === activeId) ?? DEFAULT_REGISTER;
 
   return (
     <SidebarMenu>

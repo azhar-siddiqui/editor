@@ -91,10 +91,12 @@ export async function loadHighlighter(language: string) {
 
       return {
         lines: tokens.map((line) =>
-          line.map((token, index) => (
+          line.map((token) => (
             <span
-              key={index}
+              key={token.offset}
               style={token.htmlStyle as React.CSSProperties}
+              // Shiki ships separate light/dark token colors as CSS variables.
+              // oxlint-disable-next-line design/no-dark-variant
               className="text-(--shiki-light) dark:text-(--shiki-dark)"
             >
               {token.content}

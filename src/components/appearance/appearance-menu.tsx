@@ -65,6 +65,8 @@ export function AppearanceMenu() {
       <PopoverContent
         align="end"
         sideOffset={8}
+        // A popover capped at the available height; a native scrollbar is fine in a small overlay.
+        // oxlint-disable-next-line design/no-native-scroll
         className="max-h-(--available-height) w-80 gap-4 overflow-y-auto p-4"
       >
         <PopoverHeader>
@@ -111,7 +113,8 @@ export function AppearanceMenu() {
                 >
                   {/* Swatch previews the accent itself, so it's the one place a raw color is right. */}
                   <span
-                    className="flex size-5 items-center justify-center rounded-full text-white shadow-xs"
+                    className="flex size-5 items-center justify-center rounded-full text-primary-foreground shadow-xs"
+                    // oxlint-disable-next-line design/no-raw-colors
                     style={{ backgroundColor: `oklch(0.585 0.2 ${accent.hue})` }}
                   >
                     {appearance.accent === accent.id && <IconCheck className="size-3" stroke={3} />}

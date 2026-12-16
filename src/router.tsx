@@ -6,7 +6,8 @@ import {
   redirect,
 } from "@tanstack/react-router";
 
-import App from "@/App";
+import { App } from "@/app";
+import { ErrorPage } from "@/components/error-page";
 import { NAV_ITEMS, pagePath, type PageId } from "@/components/navigation";
 import { NotFoundPage } from "@/components/not-found-page";
 import { PagePlaceholder } from "@/components/page-placeholder";
@@ -61,6 +62,8 @@ export const router = createRouter({
   // Hash URLs (`#/orders`) need no server fallback, so reloads work in the Tauri build too.
   history: createHashHistory(),
   defaultPreload: "intent",
+  // A page that throws renders this inside the shell instead of blanking the app.
+  defaultErrorComponent: ErrorPage,
 });
 
 declare module "@tanstack/react-router" {
