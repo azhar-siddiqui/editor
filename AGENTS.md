@@ -34,6 +34,36 @@ release. Add a tool name to select part of the graph. For example, run
 
 <!--VITE PLUS END-->
 
+# Agent Workflow: plan, check, implement
+
+Work in this order. It keeps changes right the first time and keeps context (tokens) small.
+
+## 1. Plan (before touching code)
+
+- Restate the task in one or two lines. If a requirement is genuinely ambiguous, ask one question before starting, not halfway through.
+- For anything touching 3+ files, a new feature, or a new pattern: use plan mode (Shift+Tab in Claude Code) and get the plan approved first. Small, obvious fixes skip this step.
+- A plan lists: files to change or create, the `ui/` components and tokens to use, the states to design (loading, empty, error), and how you'll verify. Keep it short.
+
+## 2. Check (read only what you need)
+
+- Search before reading: `rg` for the symbol or class, then read just the relevant lines, not whole files.
+- Reuse before writing: check `src/components/ui/`, `src/components/`, `src/hooks/`, `src/lib/format.ts` and the nearest existing feature (e.g. `src/features/dashboard/`) for a pattern to copy.
+- Don't re-read a file you just read or edited, and don't re-derive what this file already states.
+- For broad searches across many files, delegate to a subagent (Explore) and keep only its conclusion.
+
+## 3. Implement
+
+- Change only what the plan names. No drive-by refactors; mention them instead.
+- Follow the Design System below. The Claude Code hook lints each edited file. Fix what it reports right away.
+- Verify narrow, then wide: `vp lint <file>` while iterating, then `vp check` and `vp test` once at the end.
+- Report in a few lines: what changed, what you verified, anything skipped or left to decide.
+
+## Keeping context small
+
+- Run `/compact` after each finished milestone (plan approved, feature done), and `/clear` when switching to an unrelated task.
+- Keep command output short: pipe through `tail`, `head` or `grep` rather than dumping full logs.
+- When compacting, keep: the approved plan, files changed and why, decisions the user made, open TODOs and failing checks. Drop: file contents, full command output and exploration dead ends.
+
 # Design System
 
 This is a desktop POS app (Tauri 2 + React 19). Every screen must look like part of one product. These rules apply to all UI code; most of them are enforced by `vp check` (see **Guardrails** below).
