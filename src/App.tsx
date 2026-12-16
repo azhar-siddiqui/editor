@@ -1,3 +1,4 @@
+import { Outlet } from "@tanstack/react-router";
 import { cn } from "cn";
 
 import { AppSidebar } from "@/components/app-sidebar";
@@ -6,15 +7,15 @@ import { TitleBar } from "@/components/title-bar/title-bar";
 import { TopNav } from "@/components/top-nav";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
-import { DashboardPage } from "@/features/dashboard/dashboard-page";
 import { Dock } from "@/components/dock/dock";
-import { useNavigation } from "@/components/navigation-provider";
-import { PagePlaceholder } from "@/components/page-placeholder";
+import { useNavigation, useNavigationShortcuts } from "@/hooks/use-navigation";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 
+/** The app shell. The router renders it as the root route; pages fill the <Outlet />. */
 function App() {
   const layout = useLayout();
   const { current } = useNavigation();
+  useNavigationShortcuts();
   // Remember expanded/collapsed across reloads.
   const [sidebarOpen, setSidebarOpen] = usePersistedState("pos-sidebar-open", true);
 
@@ -25,7 +26,7 @@ function App() {
         layout.frame === "sidebar" ? "bg-sidebar" : "bg-background",
       )}
     >
-      <TitleBar subtitle={current.title} />
+      <TitleBar subtitle={current?.title} />
       {layout.id === "topnav" && <TopNav />}
       <SidebarProvider
         // Rail layout keeps the sidebar collapsed to icons; others remember the user's choice.
@@ -36,7 +37,7 @@ function App() {
         <AppSidebar />
         <SidebarInset className="min-h-0 overflow-hidden md:peer-data-[variant=inset]:mt-0 md:peer-data-[variant=inset]:ring-1 md:peer-data-[variant=inset]:ring-sidebar-border">
           <ScrollArea className="min-h-0 flex-1">
-            {current.id === "dashboard" ? <DashboardPage /> : <PagePlaceholder item={current} />}
+            <Outlet />
             {/* Room to scroll the last content clear of the floating dock. */}
             {layout.dock && <div aria-hidden className="h-20" />}
           </ScrollArea>

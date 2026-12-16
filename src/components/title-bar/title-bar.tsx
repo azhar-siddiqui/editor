@@ -13,7 +13,7 @@ import {
 import { AppearanceMenu } from "@/components/appearance/appearance-menu";
 import { useLayout } from "@/components/appearance/appearance-provider";
 import { NAV_ITEMS, pageShortcut } from "@/components/navigation";
-import { useNavigation } from "@/components/navigation-provider";
+import { useNavigation } from "@/hooks/use-navigation";
 import { useTheme } from "@/components/theme-provider";
 import { Button } from "@/components/ui/button";
 import {

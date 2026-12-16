@@ -1,6 +1,6 @@
 import { useLayout } from "@/components/appearance/appearance-provider";
 import { NAV_GROUPS, type NavGroup as NavGroupConfig } from "@/components/navigation";
-import { useNavigation } from "@/components/navigation-provider";
+import { useNavigation } from "@/hooks/use-navigation";
 import { RegisterSwitcher } from "@/components/sidebar/register-switcher";
 import { ShiftCard } from "@/components/sidebar/shift-card";
 import { UserMenu } from "@/components/sidebar/user-menu";

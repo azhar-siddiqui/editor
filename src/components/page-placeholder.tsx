@@ -1,7 +1,7 @@
 import { IconLayoutDashboard } from "@tabler/icons-react";
 
 import type { NavItem } from "@/components/navigation";
-import { useNavigation } from "@/components/navigation-provider";
+import { useNavigation } from "@/hooks/use-navigation";
 import { Button } from "@/components/ui/button";
 import {
   Empty,

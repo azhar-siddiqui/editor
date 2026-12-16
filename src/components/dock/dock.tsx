@@ -4,7 +4,7 @@ import { format } from "date-fns";
 import { IconLayoutGrid, IconLockOpen } from "@tabler/icons-react";
 
 import { NAV_GROUPS, NAV_ITEMS, pageShortcut, type NavItem } from "@/components/navigation";
-import { useNavigation } from "@/components/navigation-provider";
+import { useNavigation } from "@/hooks/use-navigation";
 import { SHIFT } from "@/components/sidebar/shift-card";
 import { USER, UserMenuItems } from "@/components/sidebar/user-menu";
 import { modKey } from "@/components/title-bar/use-app-window";

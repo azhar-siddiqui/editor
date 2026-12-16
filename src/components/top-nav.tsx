@@ -1,5 +1,5 @@
 import { NAV_GROUPS } from "@/components/navigation";
-import { useNavigation } from "@/components/navigation-provider";
+import { useNavigation } from "@/hooks/use-navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
