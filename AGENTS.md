@@ -69,7 +69,7 @@ This is a desktop POS app (Tauri 2 + React 19). Every screen must look like part
 
 ## 3. Layout and app shell
 
-- `App.tsx` owns the shell: `TitleBar` on top, content below. The root is `h-screen overflow-hidden`, so **each page scrolls its own region** (`ScrollArea` or `overflow-auto`). The body never scrolls.
+- `App.tsx` owns the shell: `TitleBar` on top, content below. The root is `h-screen overflow-hidden`, so **each page scrolls its own region** with shadcn `ScrollArea` (never a bare `overflow-auto` on a page or panel; native scrollbars are only fine inside small widgets like a `<select>`). The body never scrolls.
 - Never put content or interactive elements on top of the title bar. Its drag behavior skips `button, a, input, [role=button], [data-no-drag]`.
 - Design for the minimum window (900×600) up to full screen. Use `flex`/`grid` with `min-w-0` and `truncate`. Avoid fixed widths for content.
 - Page structure: page header (title + primary action on the right), then content. Standard page padding is `p-6`, with `gap-4`/`gap-6` between sections.

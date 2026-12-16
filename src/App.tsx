@@ -5,6 +5,7 @@ import { AppSidebar } from "@/components/app-sidebar";
 import { useLayout } from "@/components/appearance/appearance-provider";
 import { TitleBar } from "@/components/title-bar/title-bar";
 import { TopNav } from "@/components/top-nav";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { DashboardPage } from "@/features/dashboard/dashboard-page";
 
@@ -28,8 +29,10 @@ function App() {
         className="min-h-0 flex-1"
       >
         <AppSidebar />
-        <SidebarInset className="min-h-0 overflow-auto md:peer-data-[variant=inset]:mt-0 md:peer-data-[variant=inset]:ring-1 md:peer-data-[variant=inset]:ring-sidebar-border">
-          <DashboardPage />
+        <SidebarInset className="min-h-0 overflow-hidden md:peer-data-[variant=inset]:mt-0 md:peer-data-[variant=inset]:ring-1 md:peer-data-[variant=inset]:ring-sidebar-border">
+          <ScrollArea className="min-h-0 flex-1">
+            <DashboardPage />
+          </ScrollArea>
         </SidebarInset>
       </SidebarProvider>
     </div>

@@ -31,14 +31,15 @@ function ScrollBar({
       data-orientation={orientation}
       orientation={orientation}
       className={cn(
-        "flex touch-none p-px transition-colors select-none data-horizontal:h-2.5 data-horizontal:flex-col data-horizontal:border-t data-horizontal:border-t-transparent data-vertical:h-full data-vertical:w-2.5 data-vertical:border-l data-vertical:border-l-transparent",
+        // Overlay scrollbar: hidden at rest, fades in while scrolling or hovering, widens on hover.
+        "group/scrollbar z-10 flex touch-none p-0.5 opacity-0 transition-[opacity,width,height] duration-200 select-none data-horizontal:h-2.5 data-horizontal:flex-col data-hovering:opacity-100 data-scrolling:opacity-100 data-scrolling:duration-0 data-vertical:h-full data-vertical:w-2.5 data-horizontal:hover:h-3 data-vertical:hover:w-3",
         className,
       )}
       {...props}
     >
       <ScrollAreaPrimitive.Thumb
         data-slot="scroll-area-thumb"
-        className="relative flex-1 rounded-full bg-border"
+        className="relative flex-1 rounded-full bg-foreground/20 transition-colors group-hover/scrollbar:bg-foreground/35 active:bg-foreground/45"
       />
     </ScrollAreaPrimitive.Scrollbar>
   );
