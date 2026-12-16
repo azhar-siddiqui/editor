@@ -3,6 +3,7 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  lazyRouteComponent,
   redirect,
 } from "@tanstack/react-router";
 
@@ -11,9 +12,6 @@ import { ErrorPage } from "@/components/error-page";
 import { NAV_ITEMS, pagePath, type PageId } from "@/components/navigation";
 import { NotFoundPage } from "@/components/not-found-page";
 import { PagePlaceholder } from "@/components/page-placeholder";
-import { CustomersPage } from "@/features/customers/customers-page";
-import { DashboardPage } from "@/features/dashboard/dashboard-page";
-import { TasksPage } from "@/features/tasks/tasks-page";
 import { lastPage } from "@/hooks/use-navigation";
 
 /** The app shell (title bar, nav, scroll region). Pages render in its <Outlet />. */
@@ -31,22 +29,30 @@ const indexRoute = createRoute({
   },
 });
 
+// Each page is its own chunk, loaded on first visit, so startup parses only the shell and the
+// open page. The dashboard alone pulls in recharts and d3 (~290 KiB minified).
 const dashboardRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/dashboard",
-  component: DashboardPage,
+  component: lazyRouteComponent(
+    () => import("@/features/dashboard/dashboard-page"),
+    "DashboardPage",
+  ),
 });
 
 const customersRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/customers",
-  component: CustomersPage,
+  component: lazyRouteComponent(
+    () => import("@/features/customers/customers-page"),
+    "CustomersPage",
+  ),
 });
 
 const tasksRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/tasks",
-  component: TasksPage,
+  component: lazyRouteComponent(() => import("@/features/tasks/tasks-page"), "TasksPage"),
 });
 
 /** A page that isn't built yet. Replace with a real route as each feature lands. */
