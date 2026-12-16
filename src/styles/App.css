@@ -172,6 +172,20 @@
   ::selection {
     background: color-mix(in oklch, var(--primary) 28%, transparent);
   }
+  /* Scrolling stays native: it runs on the compositor thread at the display's refresh
+     rate, with the OS's own trackpad momentum and edge bounce, and never waits on JS. */
+  html,
+  body {
+    /* The window itself never scrolls or bounces; only page regions do. */
+    overscroll-behavior: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    /* Keyboard (arrows, Page Up/Down, Space) and programmatic scrolls glide instead of jumping. */
+    html,
+    [data-slot="scroll-area-viewport"] {
+      scroll-behavior: smooth;
+    }
+  }
   /* Thin, quiet scrollbars. */
   * {
     scrollbar-width: thin;
