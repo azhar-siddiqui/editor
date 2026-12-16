@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import { AppearanceProvider } from "@/components/appearance/appearance-provider";
 import { ThemeProvider } from "@/components/theme-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { isDesktop } from "@/components/title-bar/use-app-window";
@@ -10,9 +11,11 @@ import "./styles/App.css";
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
     <ThemeProvider defaultTheme="dark" storageKey="pos-ui-theme">
-      <TooltipProvider>
-        <App />
-      </TooltipProvider>
+      <AppearanceProvider>
+        <TooltipProvider>
+          <App />
+        </TooltipProvider>
+      </AppearanceProvider>
     </ThemeProvider>
   </React.StrictMode>,
 );

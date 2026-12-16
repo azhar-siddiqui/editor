@@ -10,6 +10,8 @@ import {
   IconSun,
 } from "@tabler/icons-react";
 
+import { AppearanceMenu } from "@/components/appearance/appearance-menu";
+import { useLayout } from "@/components/appearance/appearance-provider";
 import { useTheme } from "@/components/theme-provider";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,6 +37,7 @@ type TitleBarProps = { title?: string; subtitle?: string };
 export function TitleBar({ title = "POS", subtitle = "Main Register" }: TitleBarProps) {
   const { maximized, fullscreen, focused } = useWindowState();
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const layout = useLayout();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -62,7 +65,8 @@ export function TitleBar({ title = "POS", subtitle = "Main Register" }: TitleBar
       <header
         onMouseDown={onMouseDown}
         className={cn(
-          "relative z-40 flex h-11 shrink-0 items-center border-b bg-sidebar/80 backdrop-blur-xl select-none supports-backdrop-filter:bg-sidebar/70",
+          "relative z-40 flex h-(--titlebar-height) shrink-0 items-center bg-sidebar select-none",
+          layout.titleBarBorder && "border-b border-sidebar-border",
           "transition-opacity",
           !focused && "**:data-dim:opacity-55",
         )}
@@ -114,6 +118,7 @@ export function TitleBar({ title = "POS", subtitle = "Main Register" }: TitleBar
             )}
           >
             <ThemeButton />
+            <AppearanceMenu />
           </div>
           {showControls && (
             <>

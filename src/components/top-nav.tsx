@@ -1,0 +1,46 @@
+import { NAV_GROUPS } from "@/components/navigation";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+
+/** Horizontal navigation for the "Top nav" layout. Same items as the sidebar. */
+export function TopNav() {
+  return (
+    <nav
+      aria-label="Main"
+      className="no-scrollbar flex h-11 shrink-0 items-center gap-1 overflow-x-auto border-b border-sidebar-border bg-sidebar px-3"
+    >
+      {NAV_GROUPS.map((group, i) => (
+        <div key={group.label} className="flex items-center gap-1">
+          {i > 0 && (
+            <Separator
+              orientation="vertical"
+              className="mx-1 data-vertical:h-4 data-vertical:self-center"
+            />
+          )}
+          {group.items.map((item) => (
+            <Button
+              key={item.title}
+              variant={item.active ? "secondary" : "ghost"}
+              size="sm"
+              aria-current={item.active ? "page" : undefined}
+              className={
+                item.active
+                  ? "bg-sidebar-accent text-sidebar-accent-foreground *:[svg]:text-sidebar-primary"
+                  : "text-muted-foreground"
+              }
+            >
+              <item.icon data-icon="inline-start" />
+              {item.title}
+              {item.badge && (
+                <Badge variant="secondary" className="h-4 min-w-4 px-1 tabular-nums">
+                  {item.badge}
+                </Badge>
+              )}
+            </Button>
+          ))}
+        </div>
+      ))}
+    </nav>
+  );
+}

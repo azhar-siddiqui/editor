@@ -58,12 +58,14 @@ This is a desktop POS app (Tauri 2 + React 19). Every screen must look like part
   - Status: `success` (paid, in stock), `warning` (low stock, pending), `info`, `destructive` (void, error, refund). Use tinted surfaces like `bg-success/10 text-success`.
   - Not allowed: hex/rgb/oklch in classNames or styles, Tailwind palette colors (`bg-blue-500`, `text-gray-400`), `bg-white`/`bg-black`.
   - Need a new color? Add a variable to both `:root` and `.dark` in `App.css`, map it in `@theme inline`, then use it.
+- **Brand and surfaces:** one brand hue drives `primary`, `ring`, `chart-*` and the faint tint in every neutral. Change it only via `--brand-hue` in `App.css`. Users can switch accent, corner radius, font and layout in the Appearance menu (`src/components/appearance/`). To add an option, add it to the preset lists in `appearance.ts`. Never hard-code a hue, radius or font family in a component. For shell decisions (sidebar or not, toggles, borders) use `useLayout()` and its traits from `LAYOUT_TRAITS`; never check layout ids in feature code. Navigation items live in `src/components/navigation.ts` and are shared by the sidebar and the top nav. Surfaces from back to front: `bg-sidebar` (app frame and title bar) → `bg-background` (inset content panel) → `bg-card` → `bg-popover`. Don't skip levels, e.g. no `bg-sidebar` inside a card.
 - **Dark mode is automatic through tokens.** Don't add `dark:` color overrides in feature code. (`dark:` inside `ui/` is fine.)
 - **Spacing and sizing:** the Tailwind scale (`p-4`, `gap-2`, `h-9`, `size-4`, `w-17`). Avoid arbitrary values (`p-[13px]`, `h-[18px]`). When the IDE suggests a canonical class, use it. Arbitrary values only for layout math, e.g. `w-[min(440px,38vw)]`.
 - **Radius:** `rounded-sm|md|lg|xl` (driven by `--radius`). No `rounded-[7px]`.
 - **Typography:** `text-xs` (meta, badges), `text-sm` (default UI text), `text-base`, `text-lg`/`text-xl` (section titles), `text-2xl`+ (page titles, big totals). Weights: `font-normal`, `font-medium`, `font-semibold`. Use `tabular-nums` for prices, quantities and totals.
 - **Icons:** `size-4` by default, `size-3.5` in dense or small controls, `size-5` for emphasis. Icons in a `Button` size themselves automatically.
 - **Elevation:** borders first (`border`, `border-b`), then `shadow-xs`/`shadow-sm`. No heavy shadows or gradients.
+- **Border levels:** app-shell dividers (sidebar edge, title bar, top nav, inset panel) use `border-sidebar-border`/`ring-sidebar-border`. Content (cards, tables, inputs) uses `border-border`. Only floating overlays (menus, popovers, dialogs) get the stronger `ring-foreground/10`.
 
 ## 3. Layout and app shell
 

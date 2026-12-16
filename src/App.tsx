@@ -1,15 +1,37 @@
+import { useState } from "react";
+import { cn } from "cn";
+
+import { AppSidebar } from "@/components/app-sidebar";
+import { useLayout } from "@/components/appearance/appearance-provider";
 import { TitleBar } from "@/components/title-bar/title-bar";
-import { ModeToggle } from "@/components/mode-toggle";
-import { Button } from "@/components/ui/button";
+import { TopNav } from "@/components/top-nav";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { DashboardPage } from "@/features/dashboard/dashboard-page";
 
 function App() {
+  const layout = useLayout();
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
-      <TitleBar />
-      <main className="flex flex-1 flex-col items-center justify-center gap-4 overflow-auto p-8">
-        <Button>Click</Button>
-        <ModeToggle />
-      </main>
+    <div
+      className={cn(
+        "flex h-screen flex-col overflow-hidden text-foreground",
+        layout.frame === "sidebar" ? "bg-sidebar" : "bg-background",
+      )}
+    >
+      <TitleBar subtitle="Dashboard" />
+      {layout.id === "topnav" && <TopNav />}
+      <SidebarProvider
+        // Rail layout keeps the sidebar collapsed to icons; others remember the user's choice.
+        open={layout.railOnly ? false : sidebarOpen}
+        onOpenChange={(open) => !layout.railOnly && setSidebarOpen(open)}
+        className="min-h-0 flex-1"
+      >
+        <AppSidebar />
+        <SidebarInset className="min-h-0 overflow-auto md:peer-data-[variant=inset]:mt-0 md:peer-data-[variant=inset]:ring-1 md:peer-data-[variant=inset]:ring-sidebar-border">
+          <DashboardPage />
+        </SidebarInset>
+      </SidebarProvider>
     </div>
   );
 }

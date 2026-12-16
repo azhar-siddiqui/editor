@@ -8,7 +8,7 @@
 
 @theme inline {
   --font-heading: var(--font-sans);
-  --font-sans: "Inter Variable", sans-serif;
+  --font-sans: var(--app-font);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -52,90 +52,130 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/*
+ * Theme tokens.
+ * Neutrals carry a faint tint of the brand hue; the brand color drives primary, ring, focus,
+ * active nav and charts. Rebrand the whole app by changing --brand-hue (e.g. 160 emerald,
+ * 250 blue, 277 indigo-violet, 25 orange).
+ *
+ * Surfaces, back to front:  sidebar (app frame + title bar) → background (content panel)
+ *                            → card → popover
+ */
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  --brand-hue: 277;
+  /* Overridden at runtime by the Appearance menu (src/components/appearance). */
+  --app-font: "Inter Variable", sans-serif;
+
+  /* App shell: height of the custom title bar (src/components/title-bar). */
+  --titlebar-height: 2.75rem;
+  --radius: 0.625rem;
+
+  --background: oklch(0.992 0.002 var(--brand-hue));
+  --foreground: oklch(0.21 0.02 var(--brand-hue));
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: oklch(0.21 0.02 var(--brand-hue));
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --success: oklch(0.596 0.145 163.225);
-  --warning: oklch(0.666 0.179 58.318);
-  --info: oklch(0.546 0.245 262.881);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.45rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --popover-foreground: oklch(0.21 0.02 var(--brand-hue));
+
+  --primary: oklch(0.53 0.22 var(--brand-hue));
+  --primary-foreground: oklch(0.99 0.005 var(--brand-hue));
+  --secondary: oklch(0.962 0.006 var(--brand-hue));
+  --secondary-foreground: oklch(0.27 0.02 var(--brand-hue));
+  --muted: oklch(0.962 0.006 var(--brand-hue));
+  --muted-foreground: oklch(0.52 0.02 var(--brand-hue));
+  --accent: oklch(0.955 0.02 var(--brand-hue));
+  --accent-foreground: oklch(0.42 0.17 var(--brand-hue));
+
+  --destructive: oklch(0.577 0.215 27.3);
+  --success: oklch(0.57 0.14 158);
+  --warning: oklch(0.64 0.16 62);
+  --info: oklch(0.56 0.18 245);
+
+  --border: oklch(0.915 0.008 var(--brand-hue));
+  --input: oklch(0.895 0.01 var(--brand-hue));
+  --ring: oklch(0.6 0.2 var(--brand-hue));
+
+  /* Sequential brand ramp for magnitude charts (light → dark). Validate before using as categories. */
+  --chart-1: oklch(0.53 0.22 var(--brand-hue));
+  --chart-2: oklch(0.62 0.18 var(--brand-hue));
+  --chart-3: oklch(0.71 0.14 var(--brand-hue));
+  --chart-4: oklch(0.8 0.1 var(--brand-hue));
+  --chart-5: oklch(0.88 0.06 var(--brand-hue));
+
+  --sidebar: oklch(0.965 0.005 var(--brand-hue));
+  --sidebar-foreground: oklch(0.3 0.02 var(--brand-hue));
+  --sidebar-primary: oklch(0.53 0.22 var(--brand-hue));
+  --sidebar-primary-foreground: oklch(0.99 0.005 var(--brand-hue));
+  --sidebar-accent: oklch(0.925 0.014 var(--brand-hue));
+  --sidebar-accent-foreground: oklch(0.2 0.03 var(--brand-hue));
+  --sidebar-border: oklch(0.91 0.008 var(--brand-hue));
+  --sidebar-ring: oklch(0.6 0.2 var(--brand-hue));
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --success: oklch(0.696 0.17 162.48);
-  --warning: oklch(0.769 0.188 70.08);
-  --info: oklch(0.707 0.165 254.624);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --background: oklch(0.175 0.008 var(--brand-hue));
+  --foreground: oklch(0.965 0.004 var(--brand-hue));
+  --card: oklch(0.205 0.01 var(--brand-hue));
+  --card-foreground: oklch(0.965 0.004 var(--brand-hue));
+  --popover: oklch(0.225 0.012 var(--brand-hue));
+  --popover-foreground: oklch(0.965 0.004 var(--brand-hue));
+
+  --primary: oklch(0.585 0.22 var(--brand-hue));
+  --primary-foreground: oklch(0.99 0.005 var(--brand-hue));
+  --secondary: oklch(0.255 0.012 var(--brand-hue));
+  --secondary-foreground: oklch(0.94 0.006 var(--brand-hue));
+  --muted: oklch(0.255 0.012 var(--brand-hue));
+  --muted-foreground: oklch(0.7 0.016 var(--brand-hue));
+  --accent: oklch(0.28 0.04 var(--brand-hue));
+  --accent-foreground: oklch(0.86 0.09 var(--brand-hue));
+
+  --destructive: oklch(0.68 0.19 22);
+  --success: oklch(0.72 0.15 160);
+  --warning: oklch(0.79 0.15 75);
+  --info: oklch(0.72 0.14 245);
+
+  --border: oklch(1 0 0 / 7%);
+  --input: oklch(1 0 0 / 12%);
+  --ring: oklch(0.66 0.19 var(--brand-hue));
+
+  --chart-1: oklch(0.66 0.2 var(--brand-hue));
+  --chart-2: oklch(0.58 0.19 var(--brand-hue));
+  --chart-3: oklch(0.5 0.16 var(--brand-hue));
+  --chart-4: oklch(0.42 0.12 var(--brand-hue));
+  --chart-5: oklch(0.34 0.08 var(--brand-hue));
+
+  --sidebar: oklch(0.135 0.008 var(--brand-hue));
+  --sidebar-foreground: oklch(0.86 0.01 var(--brand-hue));
+  --sidebar-primary: oklch(0.585 0.22 var(--brand-hue));
+  --sidebar-primary-foreground: oklch(0.99 0.005 var(--brand-hue));
+  --sidebar-accent: oklch(0.23 0.016 var(--brand-hue));
+  --sidebar-accent-foreground: oklch(0.97 0.004 var(--brand-hue));
+  /* Shell lines (sidebar edge, title bar, top nav, inset panel): quieter than content borders. */
+  --sidebar-border: oklch(1 0 0 / 5%);
+  --sidebar-ring: oklch(0.66 0.19 var(--brand-hue));
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
-  body {
-    @apply bg-background text-foreground;
-  }
   html {
     @apply font-sans;
+    /* Inter: alternate 1, open digits, straight-sided l: crisper UI text. */
+    font-feature-settings: "cv11", "ss01", "ss03";
+  }
+  body {
+    /* The app frame (title bar + sidebar) is the outermost surface. */
+    @apply bg-sidebar text-foreground antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  ::selection {
+    background: color-mix(in oklch, var(--primary) 28%, transparent);
+  }
+  /* Thin, quiet scrollbars. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklch, var(--foreground) 18%, transparent) transparent;
   }
 
   /* Everything clickable shows a pointer: buttons, links, menu/select/command items, tabs, toggles. */
