@@ -15,6 +15,7 @@ import { useVirtualizer, type VirtualItem } from "@tanstack/react-virtual";
 import { cn } from "cn";
 import {
   memo,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -59,7 +60,7 @@ const DENSITY_CELL_CLASS: Record<Density, string> = {
   comfortable: "py-3",
 };
 
-/** Starting guess for a row's height per density; rows are measured once rendered. */
+/** Row height per density until a row has been measured (see DataTableBody). */
 const ROW_HEIGHT_ESTIMATE: Record<Density, number> = { compact: 37, default: 45, comfortable: 53 };
 /** The sticky header (`TableHead` is h-10): rows start below it and must not scroll under it. */
 const HEADER_HEIGHT = 40;
@@ -187,7 +188,6 @@ interface DataTableRowProps<TData> {
   row: Row<TData>;
   /** Position in the virtual list, when virtualized. */
   index?: number;
-  measureRef?: (element: HTMLTableRowElement | null) => void;
   isSelected: boolean;
   isExpanded: boolean;
   isContextOpen: boolean;
@@ -214,7 +214,6 @@ interface DataTableRowProps<TData> {
 function DataTableRowImpl<TData>({
   row,
   index,
-  measureRef,
   isSelected,
   isExpanded,
   isContextOpen,
@@ -228,7 +227,6 @@ function DataTableRowImpl<TData>({
   return (
     <>
       <TableRow
-        ref={measureRef}
         data-index={index}
         data-row-id={row.id}
         data-state={isSelected ? "selected" : undefined}
@@ -311,18 +309,41 @@ function DataTableBody<TData>({
 }: DataTableBodyProps<TData>) {
   const { density, columnSizing, columnPinning, columnVisibility, columnOrder } = table.getState();
   const cellClass = DENSITY_CELL_CLASS[density];
+  const { columns } = table.options;
+  // Rows render at one height (single-line, truncated cells), so one row is measured and every
+  // row takes its height. Rows are never measured while scrolling: each measurement forces a
+  // layout of the whole table (~5ms in WebKit for 50 rows), once per row that scrolls in. An
+  // estimate that's off also makes the virtualizer shift `scrollTop` on the way up, which
+  // jitters and stops trackpad momentum.
+  const rowHeight = useRef<number | null>(null);
+  const getItemKey = useCallback((index: number) => rows[index]?.id ?? index, [rows]);
   // TanStack Virtual returns a mutable instance, like TanStack Table (see useDataTable).
   // oxlint-disable-next-line react/incompatible-library
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => viewportRef.current,
-    estimateSize: () => ROW_HEIGHT_ESTIMATE[density],
-    getItemKey: (index) => rows[index]?.id ?? index,
+    estimateSize: () => rowHeight.current ?? ROW_HEIGHT_ESTIMATE[density],
+    // Stable, so the row offsets aren't recomputed on every scroll frame.
+    getItemKey,
     overscan: 10,
+    // Render rows that scroll in after the scroll event, not synchronously inside it, so a
+    // render never blocks the next scroll frame. The overscan rows cover the short delay.
+    // Measured with real trackpad events in WKWebView: ~32ms → ~21ms a frame on 500 rows.
+    useFlushSync: false,
     scrollMargin: HEADER_HEIGHT,
     scrollPaddingStart: HEADER_HEIGHT,
     enabled: isVirtual,
   });
+  // Measure again when something that sets the row height changes.
+  useLayoutEffect(() => {
+    if (!isVirtual) return;
+    const row = viewportRef.current?.querySelector("tbody tr[data-row-id]");
+    const size = row?.getBoundingClientRect().height;
+    if (size && size !== rowHeight.current) {
+      rowHeight.current = size;
+      virtualizer.measure();
+    }
+  }, [isVirtual, density, columns, columnVisibility, viewportRef, virtualizer]);
   useLayoutEffect(() => {
     scrollToIndexRef.current = (index) => virtualizer.scrollToIndex(index, { behavior: "instant" });
     return () => {
@@ -335,7 +356,6 @@ function DataTableBody<TData>({
       key={row.id}
       row={row}
       index={item?.index}
-      measureRef={item ? virtualizer.measureElement : undefined}
       isSelected={row.getIsSelected()}
       isExpanded={row.getIsExpanded()}
       isContextOpen={contextRowId === row.id}
@@ -344,7 +364,7 @@ function DataTableBody<TData>({
       columnCount={columnCount}
       showFiller={showFiller}
       renderSubComponent={renderSubComponent}
-      columns={table.options.columns}
+      columns={columns}
       sizing={columnSizing}
       pinning={columnPinning}
       visibility={columnVisibility}
@@ -576,11 +596,13 @@ export function DataTable<TData>({
                 ))}
               </TableHeader>
               {renderContextMenu && rows.length > 0 ? (
-                <ContextMenu onOpenChange={(open) => !open && setContextRowId(null)}>
+                <ContextMenu onOpenChange={(open: boolean) => !open && setContextRowId(null)}>
                   <ContextMenuTrigger
                     render={<TableBody />}
-                    onContextMenu={(event) => setContextRowId(rowFromEvent(event)?.id ?? null)}
-                    onDoubleClick={(event) => {
+                    onContextMenu={(event: MouseEvent) =>
+                      setContextRowId(rowFromEvent(event)?.id ?? null)
+                    }
+                    onDoubleClick={(event: MouseEvent) => {
                       const row = rowFromEvent(event);
                       if (row && !isControl(event)) onRowOpen?.(row);
                     }}
