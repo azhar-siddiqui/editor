@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { cn } from "cn";
 
 import { AppSidebar } from "@/components/app-sidebar";
@@ -8,10 +7,12 @@ import { TopNav } from "@/components/top-nav";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { DashboardPage } from "@/features/dashboard/dashboard-page";
+import { usePersistedState } from "@/hooks/use-persisted-state";
 
 function App() {
   const layout = useLayout();
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  // Remember expanded/collapsed across reloads.
+  const [sidebarOpen, setSidebarOpen] = usePersistedState("pos-sidebar-open", true);
 
   return (
     <div
