@@ -9,12 +9,12 @@ export function LayoutPreview({ layout }: { layout: LayoutId }) {
     <div
       aria-hidden
       className={cn(
-        "flex aspect-[4/3] w-full overflow-hidden rounded-sm ring-1 ring-border",
+        "relative flex aspect-[4/3] w-full overflow-hidden rounded-sm ring-1 ring-border",
         layout === "topnav" ? "flex-col" : "flex-row",
         layout === "inset" ? chrome : "bg-background",
       )}
     >
-      {layout === "topnav" ? (
+      {layout === "dock" ? null : layout === "topnav" ? (
         <div className={cn("flex h-1/5 shrink-0 items-center gap-1 border-b px-1.5", chrome)}>
           <span className="h-1 w-3 rounded-full bg-primary" />
           <Line className="w-3" />
@@ -61,6 +61,17 @@ export function LayoutPreview({ layout }: { layout: LayoutId }) {
           <span className="col-span-3 rounded-xs bg-foreground/10" />
         </div>
       </div>
+
+      {layout === "dock" && (
+        <div className="absolute inset-x-0 bottom-1 flex justify-center">
+          <div className="flex items-center gap-0.5 rounded-sm bg-popover p-0.5 shadow-xs ring-1 ring-border">
+            <span className="size-1.5 rounded-xs bg-primary" />
+            <span className="size-1.5 rounded-xs bg-foreground/20" />
+            <span className="size-1.5 rounded-xs bg-foreground/20" />
+            <span className="size-1.5 rounded-xs bg-foreground/20" />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

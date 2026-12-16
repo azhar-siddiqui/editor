@@ -1,5 +1,6 @@
 import { useLayout } from "@/components/appearance/appearance-provider";
 import { NAV_GROUPS, type NavGroup as NavGroupConfig } from "@/components/navigation";
+import { useNavigation } from "@/components/navigation-provider";
 import { RegisterSwitcher } from "@/components/sidebar/register-switcher";
 import { ShiftCard } from "@/components/sidebar/shift-card";
 import { UserMenu } from "@/components/sidebar/user-menu";
@@ -50,6 +51,8 @@ export function AppSidebar() {
 }
 
 function NavGroup({ group }: { group: NavGroupConfig }) {
+  const { page, navigate } = useNavigation();
+
   return (
     <SidebarGroup className="py-1">
       <SidebarGroupLabel className="text-xs font-semibold tracking-wider text-muted-foreground/70 uppercase">
@@ -60,9 +63,10 @@ function NavGroup({ group }: { group: NavGroupConfig }) {
           {group.items.map((item) => (
             <SidebarMenuItem key={item.title}>
               <SidebarMenuButton
-                isActive={item.active}
+                isActive={item.id === page}
                 tooltip={item.title}
-                aria-current={item.active ? "page" : undefined}
+                aria-current={item.id === page ? "page" : undefined}
+                onClick={() => navigate(item.id)}
                 className="text-sidebar-foreground/75 hover:text-sidebar-foreground data-active:text-sidebar-accent-foreground data-active:*:[svg]:text-sidebar-primary"
               >
                 <item.icon />

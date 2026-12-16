@@ -1,10 +1,13 @@
 import { NAV_GROUPS } from "@/components/navigation";
+import { useNavigation } from "@/components/navigation-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 
 /** Horizontal navigation for the "Top nav" layout. Same items as the sidebar. */
 export function TopNav() {
+  const { page, navigate } = useNavigation();
+
   return (
     <nav
       aria-label="Main"
@@ -21,11 +24,12 @@ export function TopNav() {
           {group.items.map((item) => (
             <Button
               key={item.title}
-              variant={item.active ? "secondary" : "ghost"}
+              variant={item.id === page ? "secondary" : "ghost"}
               size="sm"
-              aria-current={item.active ? "page" : undefined}
+              aria-current={item.id === page ? "page" : undefined}
+              onClick={() => navigate(item.id)}
               className={
-                item.active
+                item.id === page
                   ? "bg-sidebar-accent text-sidebar-accent-foreground *:[svg]:text-sidebar-primary"
                   : "text-muted-foreground"
               }

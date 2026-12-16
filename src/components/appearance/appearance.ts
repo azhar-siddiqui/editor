@@ -36,6 +36,7 @@ export const LAYOUTS = [
   { id: "floating", label: "Floating", description: "Sidebar floats as a card" },
   { id: "rail", label: "Rail", description: "Icon-only sidebar, more room for content" },
   { id: "topnav", label: "Top nav", description: "Navigation in a bar under the title bar" },
+  { id: "dock", label: "Dock", description: "Floating dock at the bottom, full-width content" },
 ] as const;
 
 type LayoutTraits = {
@@ -49,6 +50,8 @@ type LayoutTraits = {
   titleBarBorder: boolean;
   /** Outermost app surface. */
   frame: "sidebar" | "background";
+  /** Navigation lives in a floating dock at the bottom of the content. */
+  dock: boolean;
 };
 
 export const LAYOUT_TRAITS: Record<LayoutId, LayoutTraits> = {
@@ -58,6 +61,7 @@ export const LAYOUT_TRAITS: Record<LayoutId, LayoutTraits> = {
     sidebarToggle: true,
     titleBarBorder: false,
     frame: "sidebar",
+    dock: false,
   },
   classic: {
     sidebar: "sidebar",
@@ -65,6 +69,7 @@ export const LAYOUT_TRAITS: Record<LayoutId, LayoutTraits> = {
     sidebarToggle: true,
     titleBarBorder: true,
     frame: "background",
+    dock: false,
   },
   floating: {
     sidebar: "floating",
@@ -72,6 +77,7 @@ export const LAYOUT_TRAITS: Record<LayoutId, LayoutTraits> = {
     sidebarToggle: true,
     titleBarBorder: true,
     frame: "background",
+    dock: false,
   },
   rail: {
     sidebar: "sidebar",
@@ -79,6 +85,7 @@ export const LAYOUT_TRAITS: Record<LayoutId, LayoutTraits> = {
     sidebarToggle: false,
     titleBarBorder: true,
     frame: "background",
+    dock: false,
   },
   topnav: {
     sidebar: null,
@@ -86,6 +93,15 @@ export const LAYOUT_TRAITS: Record<LayoutId, LayoutTraits> = {
     sidebarToggle: false,
     titleBarBorder: false,
     frame: "background",
+    dock: false,
+  },
+  dock: {
+    sidebar: null,
+    railOnly: false,
+    sidebarToggle: false,
+    titleBarBorder: true,
+    frame: "background",
+    dock: true,
   },
 };
 

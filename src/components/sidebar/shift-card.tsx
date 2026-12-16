@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { formatCurrency } from "@/lib/format";
 
 // Sample shift. Replace with the live register session.
-const SHIFT = { openedAt: "8:00 AM", cashInDrawer: 1240.5, sales: 359 };
+export const SHIFT = { openedAt: "8:00 AM", cashInDrawer: 1240.5, sales: 359 };
 
 /** Current register shift, shown above the user menu. Hidden when the sidebar is icon-only. */
 export function ShiftCard() {

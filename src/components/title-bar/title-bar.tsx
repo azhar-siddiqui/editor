@@ -12,6 +12,8 @@ import {
 
 import { AppearanceMenu } from "@/components/appearance/appearance-menu";
 import { useLayout } from "@/components/appearance/appearance-provider";
+import { NAV_ITEMS, pageShortcut } from "@/components/navigation";
+import { useNavigation } from "@/components/navigation-provider";
 import { useTheme } from "@/components/theme-provider";
 import { Button } from "@/components/ui/button";
 import {
@@ -171,6 +173,7 @@ function CommandPalette({
   onOpenChange: (open: boolean) => void;
 }) {
   const { setTheme } = useTheme();
+  const { navigate } = useNavigation();
   const run = (fn: () => void) => () => {
     onOpenChange(false);
     fn();
@@ -182,6 +185,21 @@ function CommandPalette({
         <CommandInput placeholder="Type a command or search…" />
         <CommandList>
           <CommandEmpty>No results found.</CommandEmpty>
+          <CommandGroup heading="Go to">
+            {NAV_ITEMS.map((item) => {
+              const n = pageShortcut(item.id);
+              return (
+                <CommandItem key={item.id} onSelect={run(() => navigate(item.id))}>
+                  <item.icon /> {item.title}
+                  {n && (
+                    <CommandShortcut>
+                      {platform === "macos" ? `⌘${n}` : `Ctrl+${n}`}
+                    </CommandShortcut>
+                  )}
+                </CommandItem>
+              );
+            })}
+          </CommandGroup>
           <CommandGroup heading="Appearance">
             <CommandItem onSelect={run(() => setTheme("light"))}>
               <IconSun /> Light theme

@@ -27,7 +27,7 @@ import {
 } from "@/components/ui/sidebar";
 
 // Sample signed-in staff member. Replace with the real session.
-const USER = { name: "Store Manager", role: "Manager", initials: "SM" };
+export const USER = { name: "Store Manager", role: "Manager", initials: "SM" };
 
 /** Sidebar footer: signed-in staff member and account actions. */
 export function UserMenu() {
@@ -63,34 +63,43 @@ export function UserMenu() {
             sideOffset={8}
             className="w-56"
           >
-            <DropdownMenuGroup>
-              <DropdownMenuLabel className="font-normal">
-                <span className="block text-sm font-medium text-foreground">{USER.name}</span>
-                <span className="block text-xs text-muted-foreground">{USER.role}</span>
-              </DropdownMenuLabel>
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem>
-              <IconUser /> Profile
-            </DropdownMenuItem>
-            <DropdownMenuItem>
-              <IconSettings /> Settings
-            </DropdownMenuItem>
-            <DropdownMenuItem>
-              <IconKeyboard /> Keyboard shortcuts
-              <DropdownMenuShortcut>{modKey}/</DropdownMenuShortcut>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem>
-              <IconLock /> Lock register
-              <DropdownMenuShortcut>{modKey}L</DropdownMenuShortcut>
-            </DropdownMenuItem>
-            <DropdownMenuItem variant="destructive">
-              <IconLogout /> Sign out
-            </DropdownMenuItem>
+            <UserMenuItems />
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>
     </SidebarMenu>
+  );
+}
+
+/** Account menu entries, shared by the sidebar footer and the dock. */
+export function UserMenuItems() {
+  return (
+    <>
+      <DropdownMenuGroup>
+        <DropdownMenuLabel className="font-normal">
+          <span className="block text-sm font-medium text-foreground">{USER.name}</span>
+          <span className="block text-xs text-muted-foreground">{USER.role}</span>
+        </DropdownMenuLabel>
+      </DropdownMenuGroup>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem>
+        <IconUser /> Profile
+      </DropdownMenuItem>
+      <DropdownMenuItem>
+        <IconSettings /> Settings
+      </DropdownMenuItem>
+      <DropdownMenuItem>
+        <IconKeyboard /> Keyboard shortcuts
+        <DropdownMenuShortcut>{modKey}/</DropdownMenuShortcut>
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem>
+        <IconLock /> Lock register
+        <DropdownMenuShortcut>{modKey}L</DropdownMenuShortcut>
+      </DropdownMenuItem>
+      <DropdownMenuItem variant="destructive">
+        <IconLogout /> Sign out
+      </DropdownMenuItem>
+    </>
   );
 }

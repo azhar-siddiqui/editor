@@ -10,27 +10,48 @@ import {
   type Icon,
 } from "@tabler/icons-react";
 
-/** App navigation, shared by the sidebar and the top-nav layout. */
-export type NavItem = { title: string; icon: Icon; active?: boolean; badge?: string };
+/** App navigation, shared by the sidebar, the top nav, the dock and the command palette. */
+export type PageId =
+  | "dashboard"
+  | "register"
+  | "orders"
+  | "customers"
+  | "products"
+  | "inventory"
+  | "reports"
+  | "settings";
+
+export type NavItem = { id: PageId; title: string; icon: Icon; badge?: string };
 export type NavGroup = { label: string; items: NavItem[] };
 
 export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Store",
     items: [
-      { title: "Dashboard", icon: IconLayoutDashboard, active: true },
-      { title: "Register", icon: IconCash },
-      { title: "Orders", icon: IconReceipt, badge: "3" },
-      { title: "Customers", icon: IconUsers },
+      { id: "dashboard", title: "Dashboard", icon: IconLayoutDashboard },
+      { id: "register", title: "Register", icon: IconCash },
+      { id: "orders", title: "Orders", icon: IconReceipt, badge: "3" },
+      { id: "customers", title: "Customers", icon: IconUsers },
     ],
   },
   {
     label: "Manage",
     items: [
-      { title: "Products", icon: IconTags },
-      { title: "Inventory", icon: IconPackage },
-      { title: "Reports", icon: IconChartBar },
-      { title: "Settings", icon: IconSettings },
+      { id: "products", title: "Products", icon: IconTags },
+      { id: "inventory", title: "Inventory", icon: IconPackage },
+      { id: "reports", title: "Reports", icon: IconChartBar },
+      { id: "settings", title: "Settings", icon: IconSettings },
     ],
   },
 ];
+
+/** Every page in order. Page n (1-based) opens with ⌘n / Ctrl+n. */
+export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((g) => g.items);
+
+export const DEFAULT_PAGE: PageId = "dashboard";
+
+/** The page's keyboard shortcut number (1–9), or undefined past the ninth page. */
+export function pageShortcut(id: PageId) {
+  const n = NAV_ITEMS.findIndex((item) => item.id === id) + 1;
+  return n >= 1 && n <= 9 ? String(n) : undefined;
+}
