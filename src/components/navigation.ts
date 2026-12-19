@@ -1,27 +1,7 @@
-import {
-  IconCash,
-  IconChartBar,
-  IconLayoutDashboard,
-  IconListCheck,
-  IconPackage,
-  IconReceipt,
-  IconSettings,
-  IconTags,
-  IconUsers,
-  type Icon,
-} from "@tabler/icons-react";
+import { IconLayoutDashboard, type Icon } from "@tabler/icons-react";
 
 /** App navigation, shared by the sidebar, the top nav, the dock and the command palette. */
-export type PageId =
-  | "dashboard"
-  | "register"
-  | "orders"
-  | "customers"
-  | "products"
-  | "inventory"
-  | "reports"
-  | "tasks"
-  | "settings";
+export type PageId = "dashboard";
 
 /** A page's route path. Every page lives at `/<id>` (see `src/router.tsx`). */
 export type PagePath = `/${PageId}`;
@@ -32,22 +12,7 @@ export type NavGroup = { label: string; items: NavItem[] };
 export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Store",
-    items: [
-      { id: "dashboard", title: "Dashboard", icon: IconLayoutDashboard },
-      { id: "register", title: "Register", icon: IconCash },
-      { id: "orders", title: "Orders", icon: IconReceipt, badge: "3" },
-      { id: "customers", title: "Customers", icon: IconUsers },
-    ],
-  },
-  {
-    label: "Manage",
-    items: [
-      { id: "products", title: "Products", icon: IconTags },
-      { id: "inventory", title: "Inventory", icon: IconPackage },
-      { id: "reports", title: "Reports", icon: IconChartBar },
-      { id: "tasks", title: "Tasks", icon: IconListCheck },
-      { id: "settings", title: "Settings", icon: IconSettings },
-    ],
+    items: [{ id: "dashboard", title: "Dashboard", icon: IconLayoutDashboard }],
   },
 ];
 
