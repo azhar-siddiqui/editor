@@ -1,0 +1,265 @@
+import {
+  IconAlignCenter,
+  IconAlignJustified,
+  IconAlignLeft,
+  IconAlignRight,
+  IconBold,
+  IconChevronDown,
+  IconClearFormatting,
+  IconCode,
+  IconIndentDecrease,
+  IconIndentIncrease,
+  IconItalic,
+  IconList,
+  IconListCheck,
+  IconListNumbers,
+  IconStrikethrough,
+  IconSubscript,
+  IconSuperscript,
+  IconUnderline,
+} from "@tabler/icons-react";
+import type { Editor } from "@tiptap/core";
+
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "cn";
+
+import { PARAGRAPH_STYLES, type StyleId } from "./document-presets";
+import {
+  RibbonGroup,
+  RibbonRow,
+  ShortcutKeys,
+  ToolbarButton,
+  ToolbarToggle,
+} from "./ribbon-controls";
+import { ColorMenu, FontFamilySelect, FontSizeInput, LineHeightSelect } from "./text-controls";
+import type { EditorSnapshot, TextAlignment } from "./use-editor-snapshot";
+
+const ALIGNMENTS = [
+  { value: "left", label: "Align left", icon: IconAlignLeft, keys: ["Shift", "L"] },
+  { value: "center", label: "Center", icon: IconAlignCenter, keys: ["Shift", "E"] },
+  { value: "right", label: "Align right", icon: IconAlignRight, keys: ["Shift", "R"] },
+  { value: "justify", label: "Justify", icon: IconAlignJustified, keys: ["Shift", "J"] },
+] as const satisfies { value: TextAlignment; label: string; icon: unknown; keys: string[] }[];
+
+/** How each gallery tile previews its style; mirrors the page CSS in editor.css. */
+const STYLE_PREVIEW_CLASS: Record<StyleId, string> = {
+  normal: "text-sm",
+  "no-spacing": "text-sm",
+  "heading-1": "text-lg font-semibold text-(--doc-heading-color)",
+  "heading-2": "text-base font-semibold text-(--doc-heading-color)",
+  "heading-3": "text-sm font-semibold text-(--doc-heading-color)",
+  title: "text-lg font-semibold",
+  subtitle: "text-base text-muted-foreground",
+  "subtle-emphasis": "text-sm text-muted-foreground italic",
+  quote: "text-sm italic",
+};
+
+export function HomeTab({ editor, snapshot }: { editor: Editor; snapshot: EditorSnapshot }) {
+  const chain = () => editor.chain().focus();
+
+  return (
+    <>
+      <RibbonGroup label="Font">
+        <RibbonRow>
+          <FontFamilySelect editor={editor} value={snapshot.fontFamily} />
+          <FontSizeInput editor={editor} value={snapshot.fontSize} className="ml-1" />
+          <ToolbarButton
+            label="Clear formatting"
+            icon={IconClearFormatting}
+            shortcut={["\\"]}
+            onClick={() => chain().unsetAllMarks().unsetLineHeight().run()}
+          />
+        </RibbonRow>
+        <RibbonRow>
+          <ToolbarToggle
+            label="Bold"
+            icon={IconBold}
+            shortcut={["B"]}
+            pressed={snapshot.bold}
+            onPressedChange={() => chain().toggleBold().run()}
+          />
+          <ToolbarToggle
+            label="Italic"
+            icon={IconItalic}
+            shortcut={["I"]}
+            pressed={snapshot.italic}
+            onPressedChange={() => chain().toggleItalic().run()}
+          />
+          <ToolbarToggle
+            label="Underline"
+            icon={IconUnderline}
+            shortcut={["U"]}
+            pressed={snapshot.underline}
+            onPressedChange={() => chain().toggleUnderline().run()}
+          />
+          <ToolbarToggle
+            label="Strikethrough"
+            icon={IconStrikethrough}
+            shortcut={["Shift", "S"]}
+            pressed={snapshot.strike}
+            onPressedChange={() => chain().toggleStrike().run()}
+          />
+          <ToolbarToggle
+            label="Subscript"
+            icon={IconSubscript}
+            shortcut={[","]}
+            pressed={snapshot.subscript}
+            onPressedChange={() => chain().toggleSubscript().run()}
+          />
+          <ToolbarToggle
+            label="Superscript"
+            icon={IconSuperscript}
+            shortcut={["."]}
+            pressed={snapshot.superscript}
+            onPressedChange={() => chain().toggleSuperscript().run()}
+          />
+          <ToolbarToggle
+            label="Inline code"
+            icon={IconCode}
+            shortcut={["E"]}
+            pressed={snapshot.code}
+            onPressedChange={() => chain().toggleCode().run()}
+          />
+          <ColorMenu
+            label="Highlight"
+            kind="highlight"
+            value={snapshot.highlight}
+            editor={editor}
+          />
+          <ColorMenu label="Font color" kind="text" value={snapshot.color} editor={editor} />
+        </RibbonRow>
+      </RibbonGroup>
+
+      <RibbonGroup label="Paragraph">
+        <RibbonRow>
+          <ToolbarToggle
+            label="Bulleted list"
+            icon={IconList}
+            shortcut={["Shift", "8"]}
+            pressed={snapshot.bulletList}
+            onPressedChange={() => chain().toggleBulletList().run()}
+          />
+          <ToolbarToggle
+            label="Numbered list"
+            icon={IconListNumbers}
+            shortcut={["Shift", "7"]}
+            pressed={snapshot.orderedList}
+            onPressedChange={() => chain().toggleOrderedList().run()}
+          />
+          <ToolbarToggle
+            label="Checklist"
+            icon={IconListCheck}
+            shortcut={["Shift", "9"]}
+            pressed={snapshot.taskList}
+            onPressedChange={() => chain().toggleTaskList().run()}
+          />
+          <ToolbarButton
+            label="Decrease indent"
+            icon={IconIndentDecrease}
+            onClick={() => chain().outdent().run()}
+          />
+          <ToolbarButton
+            label="Increase indent"
+            icon={IconIndentIncrease}
+            onClick={() => chain().indent().run()}
+          />
+        </RibbonRow>
+        <RibbonRow>
+          <ToggleGroup
+            size="sm"
+            spacing={0}
+            value={[snapshot.alignment]}
+            onValueChange={(values: string[]) => {
+              const next = values[0] as TextAlignment | undefined;
+              if (next) chain().setTextAlign(next).run();
+            }}
+          >
+            {ALIGNMENTS.map(({ value, label, icon: AlignIcon, keys }) => (
+              <Tooltip key={value}>
+                <TooltipTrigger render={<ToggleGroupItem value={value} aria-label={label} />}>
+                  <AlignIcon />
+                </TooltipTrigger>
+                <TooltipContent>
+                  {label}
+                  <ShortcutKeys keys={keys} />
+                </TooltipContent>
+              </Tooltip>
+            ))}
+          </ToggleGroup>
+          <LineHeightSelect editor={editor} value={snapshot.lineHeight} className="ml-1 w-24" />
+        </RibbonRow>
+      </RibbonGroup>
+
+      <RibbonGroup label="Styles" shrink>
+        <StyleGallery editor={editor} active={snapshot.style} />
+      </RibbonGroup>
+    </>
+  );
+}
+
+function StyleGallery({ editor, active }: { editor: Editor; active: StyleId }) {
+  const apply = (style: StyleId) => editor.chain().focus().setDocumentStyle(style).run();
+
+  return (
+    <div className="flex min-w-0 items-center gap-1">
+      <div className="flex min-w-0 gap-1.5 overflow-hidden p-0.5">
+        {PARAGRAPH_STYLES.map((style) => (
+          <Button
+            key={style.id}
+            variant="ghost"
+            aria-pressed={active === style.id}
+            onClick={() => apply(style.id)}
+            className={cn(
+              "h-14 w-22 shrink-0 flex-col items-stretch justify-center gap-1 border-border bg-card px-2 py-1 font-normal",
+              "aria-pressed:border-primary aria-pressed:bg-primary/5 aria-pressed:ring-2 aria-pressed:ring-primary/25",
+            )}
+          >
+            <span
+              className={cn(
+                "h-6 overflow-hidden text-left leading-6 whitespace-nowrap font-(family-name:--doc-body-font)",
+                STYLE_PREVIEW_CLASS[style.id],
+              )}
+            >
+              AaBbCc
+            </span>
+            <span className="truncate text-center text-xs text-muted-foreground">
+              {style.label}
+            </span>
+          </Button>
+        ))}
+      </div>
+      <DropdownMenu>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <DropdownMenuTrigger
+                render={<Button variant="ghost" size="icon-sm" aria-label="All styles" />}
+              />
+            }
+          >
+            <IconChevronDown />
+          </TooltipTrigger>
+          <TooltipContent>All styles</TooltipContent>
+        </Tooltip>
+        <DropdownMenuContent align="end" className="w-48">
+          <DropdownMenuRadioGroup value={active} onValueChange={(value: StyleId) => apply(value)}>
+            {PARAGRAPH_STYLES.map((style) => (
+              <DropdownMenuRadioItem key={style.id} value={style.id}>
+                {style.label}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+}

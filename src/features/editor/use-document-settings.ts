@@ -1,0 +1,77 @@
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
+
+import {
+  PAGE_MARGINS,
+  PAGE_SIZES,
+  ZOOM_LEVELS,
+  type Orientation,
+  type PageMarginId,
+  type PageSizeId,
+  type ParagraphSpacingId,
+} from "./document-presets";
+
+export type RibbonTab = "home" | "insert" | "design" | "layout" | "view";
+
+interface DocumentSettings {
+  ribbonTab: RibbonTab;
+  panelOpen: boolean;
+  statusBarVisible: boolean;
+  zoom: number;
+  themeId: string;
+  paragraphSpacing: ParagraphSpacingId;
+  pageSize: PageSizeId;
+  orientation: Orientation;
+  margins: PageMarginId;
+  set: (patch: Partial<Omit<DocumentSettings, "set" | "zoomBy">>) => void;
+  /** Steps through ZOOM_LEVELS: 1 zooms in, -1 zooms out. */
+  zoomBy: (step: 1 | -1) => void;
+}
+
+/** View and page setup for the editor, kept across reloads. */
+export const useDocumentSettings = create<DocumentSettings>()(
+  persist(
+    (set, get) => ({
+      ribbonTab: "home",
+      panelOpen: true,
+      statusBarVisible: true,
+      zoom: 1,
+      themeId: "office",
+      paragraphSpacing: "normal",
+      pageSize: "a4",
+      orientation: "portrait",
+      margins: "normal",
+      set: (patch) => set(patch),
+      zoomBy: (step) => {
+        const { zoom } = get();
+        const next =
+          step > 0
+            ? ZOOM_LEVELS.find((level) => level > zoom)
+            : [...ZOOM_LEVELS].reverse().find((level) => level < zoom);
+        if (next !== undefined) set({ zoom: next });
+      },
+    }),
+    {
+      name: "editor-settings",
+      partialize: ({ set: _set, zoomBy: _zoomBy, ...settings }) => settings,
+    },
+  ),
+);
+
+/** Page width, height and margins in CSS pixels for the current page setup. */
+export function usePageGeometry() {
+  const pageSize = useDocumentSettings((s) => s.pageSize);
+  const orientation = useDocumentSettings((s) => s.orientation);
+  const marginsId = useDocumentSettings((s) => s.margins);
+
+  const size = PAGE_SIZES.find((p) => p.id === pageSize) ?? PAGE_SIZES[0];
+  const margins = PAGE_MARGINS.find((m) => m.id === marginsId) ?? PAGE_MARGINS[1];
+  const landscape = orientation === "landscape";
+
+  return {
+    width: landscape ? size.height : size.width,
+    height: landscape ? size.width : size.height,
+    marginX: margins.x,
+    marginY: margins.y,
+  };
+}

@@ -1,0 +1,176 @@
+import type { Icon } from "@tabler/icons-react";
+import type { ReactNode } from "react";
+import { cn } from "cn";
+
+import { modKey } from "@/components/title-bar/use-app-window";
+import { Button } from "@/components/ui/button";
+import { Kbd, KbdGroup } from "@/components/ui/kbd";
+import { Separator } from "@/components/ui/separator";
+import { Toggle } from "@/components/ui/toggle";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+
+/** Keys after the platform modifier, e.g. `["B"]` → ⌘ B, `["Shift", "X"]` → ⌘ Shift X. */
+export type Shortcut = string[];
+
+export function ShortcutKeys({ keys }: { keys: Shortcut }) {
+  return (
+    <KbdGroup>
+      {[modKey, ...keys].map((key) => (
+        <Kbd key={key}>{key}</Kbd>
+      ))}
+    </KbdGroup>
+  );
+}
+
+function TooltipLabel({ label, shortcut }: { label: string; shortcut?: Shortcut }) {
+  return (
+    <TooltipContent>
+      {label}
+      {shortcut && <ShortcutKeys keys={shortcut} />}
+    </TooltipContent>
+  );
+}
+
+/** A labelled block of ribbon controls ("Font", "Paragraph", …) with a divider after it. */
+export function RibbonGroup({
+  label,
+  shrink,
+  children,
+}: {
+  label: string;
+  /** Lets the group narrow when the window is small (e.g. the style gallery). */
+  shrink?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <>
+      <fieldset
+        aria-label={label}
+        className={cn("flex flex-col gap-1", shrink ? "min-w-12 shrink" : "shrink-0")}
+      >
+        <div className="flex flex-1 flex-col justify-center gap-1">{children}</div>
+        <span aria-hidden className="text-center text-xs text-muted-foreground">
+          {label}
+        </span>
+      </fieldset>
+      <Separator orientation="vertical" className="last:hidden" />
+    </>
+  );
+}
+
+export function RibbonRow({ children }: { children: ReactNode }) {
+  return <div className="flex items-center gap-0.5">{children}</div>;
+}
+
+interface ToolbarToggleProps {
+  label: string;
+  icon: Icon;
+  shortcut?: Shortcut;
+  pressed: boolean;
+  disabled?: boolean;
+  onPressedChange: () => void;
+}
+
+/** An icon toggle for an on/off format such as bold, with a tooltip. */
+export function ToolbarToggle({
+  label,
+  icon: IconComponent,
+  shortcut,
+  pressed,
+  disabled,
+  onPressedChange,
+}: ToolbarToggleProps) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Toggle
+            size="sm"
+            aria-label={label}
+            pressed={pressed}
+            disabled={disabled}
+            onPressedChange={onPressedChange}
+          />
+        }
+      >
+        <IconComponent />
+      </TooltipTrigger>
+      <TooltipLabel label={label} shortcut={shortcut} />
+    </Tooltip>
+  );
+}
+
+interface ToolbarButtonProps {
+  label: string;
+  icon: Icon;
+  shortcut?: Shortcut;
+  disabled?: boolean;
+  onClick: () => void;
+}
+
+/** An icon button for a one-off action such as undo, with a tooltip. */
+export function ToolbarButton({
+  label,
+  icon: IconComponent,
+  shortcut,
+  disabled,
+  onClick,
+}: ToolbarButtonProps) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={label}
+            disabled={disabled}
+            onClick={onClick}
+          />
+        }
+      >
+        <IconComponent />
+      </TooltipTrigger>
+      <TooltipLabel label={label} shortcut={shortcut} />
+    </Tooltip>
+  );
+}
+
+interface LargeButtonProps {
+  label: string;
+  icon: Icon;
+  tooltip: string;
+  pressed?: boolean;
+  disabled?: boolean;
+  onClick?: () => void;
+}
+
+/** A tall ribbon button with an icon above its label (Insert, Layout and View tabs). */
+export function LargeButton({
+  label,
+  icon: IconComponent,
+  tooltip,
+  pressed,
+  disabled,
+  onClick,
+}: LargeButtonProps) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant="ghost"
+            aria-pressed={pressed}
+            disabled={disabled}
+            onClick={onClick}
+            className="h-auto min-w-16 flex-col gap-1 px-2 py-1.5 text-xs font-normal aria-pressed:bg-muted"
+          />
+        }
+      >
+        <IconComponent className="size-5" />
+        {label}
+      </TooltipTrigger>
+      <TooltipContent>{tooltip}</TooltipContent>
+    </Tooltip>
+  );
+}

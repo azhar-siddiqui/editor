@@ -1,0 +1,286 @@
+/*
+ * Typography for the document page. The page sets these variables from the Design tab:
+ *   --doc-heading-color, --doc-heading-font, --doc-body-font, --doc-paragraph-spacing
+ * Colors are app tokens, so the page follows light and dark themes.
+ */
+
+.doc-content {
+  min-height: 100%;
+  font-family: var(--doc-body-font);
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--card-foreground);
+  outline: none;
+  overflow-wrap: break-word;
+  caret-color: var(--primary);
+}
+
+.doc-content > * + * {
+  margin-top: var(--doc-paragraph-spacing);
+}
+
+.doc-content :where(h1, h2, h3) {
+  font-family: var(--doc-heading-font);
+  color: var(--doc-heading-color);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.doc-content h1 {
+  font-size: 2rem;
+  margin-top: 1.5em;
+}
+
+.doc-content h2 {
+  font-size: 1.5rem;
+  margin-top: 1.25em;
+}
+
+.doc-content h3 {
+  font-size: 1.2rem;
+  margin-top: 1em;
+}
+
+.doc-content > :first-child {
+  margin-top: 0;
+}
+
+/* Paragraph styles from the gallery. */
+.doc-content p[data-style="no-spacing"] + *,
+.doc-content * + p[data-style="no-spacing"] {
+  margin-top: 0;
+}
+
+.doc-content p[data-style="title"] {
+  font-family: var(--doc-heading-font);
+  font-size: 2.5rem;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.doc-content p[data-style="subtitle"] {
+  font-family: var(--doc-heading-font);
+  font-size: 1.25rem;
+  color: var(--muted-foreground);
+}
+
+.doc-content p[data-style="subtle-emphasis"] {
+  font-style: italic;
+  color: var(--muted-foreground);
+}
+
+.doc-content p[data-style="quote"] {
+  font-style: italic;
+  text-align: center;
+  padding-inline: 2rem;
+  color: var(--muted-foreground);
+}
+
+/* Indent levels from the Increase indent button. */
+.doc-content [data-indent="1"] {
+  margin-left: 2.5rem;
+}
+.doc-content [data-indent="2"] {
+  margin-left: 5rem;
+}
+.doc-content [data-indent="3"] {
+  margin-left: 7.5rem;
+}
+.doc-content [data-indent="4"] {
+  margin-left: 10rem;
+}
+.doc-content [data-indent="5"] {
+  margin-left: 12.5rem;
+}
+.doc-content [data-indent="6"] {
+  margin-left: 15rem;
+}
+.doc-content [data-indent="7"] {
+  margin-left: 17.5rem;
+}
+.doc-content [data-indent="8"] {
+  margin-left: 20rem;
+}
+
+/* Inline marks. */
+.doc-content a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.doc-content code {
+  font-family: ui-monospace, monospace;
+  font-size: 0.875em;
+  padding: 0.1em 0.3em;
+  border-radius: calc(var(--radius) * 0.6);
+  background: var(--muted);
+}
+
+.doc-content mark {
+  color: inherit;
+  border-radius: 0.15em;
+  padding: 0 0.1em;
+}
+
+/* Lists. */
+.doc-content :where(ul, ol) {
+  padding-left: 1.5rem;
+}
+
+.doc-content ul {
+  list-style: disc;
+}
+
+.doc-content ol {
+  list-style: decimal;
+}
+
+.doc-content li > p + * {
+  margin-top: 0.25em;
+}
+
+.doc-content li + li {
+  margin-top: 0.25em;
+}
+
+.doc-content ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0.25rem;
+}
+
+.doc-content ul[data-type="taskList"] li {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+
+.doc-content ul[data-type="taskList"] li > label {
+  flex-shrink: 0;
+  margin-top: 0.3em;
+  user-select: none;
+}
+
+.doc-content ul[data-type="taskList"] li > label input {
+  accent-color: var(--primary);
+  width: 1em;
+  height: 1em;
+}
+
+.doc-content ul[data-type="taskList"] li > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.doc-content ul[data-type="taskList"] li[data-checked="true"] > div {
+  color: var(--muted-foreground);
+  text-decoration: line-through;
+}
+
+/* Blocks. */
+.doc-content blockquote {
+  border-left: 3px solid var(--border);
+  padding-left: 1rem;
+  color: var(--muted-foreground);
+}
+
+.doc-content pre {
+  font-family: ui-monospace, monospace;
+  font-size: 0.875rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius);
+  background: var(--muted);
+  overflow-x: auto;
+}
+
+.doc-content pre code {
+  padding: 0;
+  background: none;
+}
+
+.doc-content hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin-block: 1.5rem;
+}
+
+.doc-content hr.ProseMirror-selectednode {
+  border-top-color: var(--ring);
+}
+
+.doc-content img {
+  max-width: 100%;
+  height: auto;
+  border-radius: calc(var(--radius) * 0.6);
+}
+
+.doc-content img.ProseMirror-selectednode {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Tables. */
+.doc-content .tableWrapper {
+  overflow-x: auto;
+}
+
+.doc-content table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.doc-content :where(td, th) {
+  position: relative;
+  min-width: 2rem;
+  padding: 0.375rem 0.5rem;
+  border: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.doc-content th {
+  font-weight: 600;
+  text-align: left;
+  background: var(--muted);
+}
+
+.doc-content :where(td, th) > * + * {
+  margin-top: 0.25em;
+}
+
+.doc-content .selectedCell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: color-mix(in oklch, var(--primary) 12%, transparent);
+}
+
+.doc-content .column-resize-handle {
+  position: absolute;
+  top: 0;
+  right: -2px;
+  bottom: 0;
+  width: 4px;
+  pointer-events: none;
+  background: var(--ring);
+}
+
+.doc-content.resize-cursor {
+  cursor: col-resize;
+}
+
+/* Placeholder on an empty document. */
+.doc-content p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--muted-foreground);
+}
+
+.doc-content ::selection {
+  background: color-mix(in oklch, var(--primary) 22%, transparent);
+}
