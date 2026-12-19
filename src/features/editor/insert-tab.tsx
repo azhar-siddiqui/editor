@@ -1,6 +1,7 @@
 import {
   IconBlockquote,
   IconCalendar,
+  IconChevronDown,
   IconCode,
   IconColumnInsertLeft,
   IconColumnInsertRight,
@@ -20,12 +21,13 @@ import { format } from "date-fns";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { toast } from "@/components/ui/toast";
 
 import { LargeButton, RibbonGroup, RibbonRow, ToolbarButton } from "./ribbon-controls";
+import { TableSizePicker, type TableSize } from "./table-size-picker";
 import type { EditorSnapshot } from "./use-editor-snapshot";
 
 const LARGE_TRIGGER_CLASS =
@@ -142,6 +144,7 @@ interface InsertPopoverProps {
   pressed?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  contentClassName?: string;
   children: ReactNode;
 }
 
@@ -153,6 +156,7 @@ function InsertPopover({
   pressed,
   open,
   onOpenChange,
+  contentClassName = "w-72",
   children,
 }: InsertPopoverProps) {
   return (
@@ -163,14 +167,17 @@ function InsertPopover({
             variant="ghost"
             title={tooltip}
             aria-pressed={pressed}
-            className={`${LARGE_TRIGGER_CLASS} aria-pressed:bg-muted`}
+            className={`${LARGE_TRIGGER_CLASS} aria-expanded:bg-muted aria-pressed:bg-muted`}
           />
         }
       >
-        {icon}
+        <span className="flex items-center gap-0.5">
+          {icon}
+          <IconChevronDown className="size-3 text-muted-foreground" />
+        </span>
         {label}
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-72">
+      <PopoverContent align="start" className={contentClassName}>
         {children}
       </PopoverContent>
     </Popover>
@@ -178,20 +185,11 @@ function InsertPopover({
 }
 
 function TablePopover({ editor }: { editor: Editor }) {
-  const id = useId();
   const [open, setOpen] = useState(false);
-  const [rows, setRows] = useState("3");
-  const [cols, setCols] = useState("3");
+  const [size, setSize] = useState<TableSize>({ cols: 3, rows: 3 });
 
-  const clamp = (value: string) => Math.min(20, Math.max(1, Number.parseInt(value, 10) || 1));
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    editor
-      .chain()
-      .focus()
-      .insertTable({ rows: clamp(rows), cols: clamp(cols), withHeaderRow: true })
-      .run();
+  const insert = ({ cols, rows }: TableSize) => {
+    editor.chain().focus().insertTable({ rows, cols, withHeaderRow: true }).run();
     setOpen(false);
   };
 
@@ -202,38 +200,9 @@ function TablePopover({ editor }: { editor: Editor }) {
       icon={<IconTable />}
       open={open}
       onOpenChange={setOpen}
+      contentClassName="w-auto"
     >
-      <form onSubmit={submit} className="flex flex-col gap-4">
-        <FieldGroup className="grid grid-cols-2 gap-3">
-          <Field>
-            <FieldLabel htmlFor={`${id}-rows`}>Rows</FieldLabel>
-            <Input
-              id={`${id}-rows`}
-              type="number"
-              min={1}
-              max={20}
-              value={rows}
-              onChange={(event) => setRows(event.target.value)}
-              className="tabular-nums"
-            />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor={`${id}-cols`}>Columns</FieldLabel>
-            <Input
-              id={`${id}-cols`}
-              type="number"
-              min={1}
-              max={20}
-              value={cols}
-              onChange={(event) => setCols(event.target.value)}
-              className="tabular-nums"
-            />
-          </Field>
-        </FieldGroup>
-        <Button type="submit" className="self-end">
-          Insert table
-        </Button>
-      </form>
+      <TableSizePicker size={size} onSizeChange={setSize} onInsert={insert} />
     </InsertPopover>
   );
 }
