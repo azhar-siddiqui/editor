@@ -39,7 +39,13 @@ const dashboardRoute = createRoute({
   ),
 });
 
-const routeTree = rootRoute.addChildren([indexRoute, dashboardRoute]);
+const editorRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/editor",
+  component: lazyRouteComponent(() => import("@/features/editor/editor-page"), "EditorPage"),
+});
+
+const routeTree = rootRoute.addChildren([indexRoute, dashboardRoute, editorRoute]);
 
 export const router = createRouter({
   routeTree,

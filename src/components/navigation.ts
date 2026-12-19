@@ -1,7 +1,7 @@
-import { IconLayoutDashboard, type Icon } from "@tabler/icons-react";
+import { IconFileText, IconLayoutDashboard, type Icon } from "@tabler/icons-react";
 
 /** App navigation, shared by the sidebar, the top nav, the dock and the command palette. */
-export type PageId = "dashboard";
+export type PageId = "dashboard" | "editor";
 
 /** A page's route path. Every page lives at `/<id>` (see `src/router.tsx`). */
 export type PagePath = `/${PageId}`;
@@ -12,7 +12,10 @@ export type NavGroup = { label: string; items: NavItem[] };
 export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Store",
-    items: [{ id: "dashboard", title: "Dashboard", icon: IconLayoutDashboard }],
+    items: [
+      { id: "dashboard", title: "Dashboard", icon: IconLayoutDashboard },
+      { id: "editor", title: "Editor", icon: IconFileText },
+    ],
   },
 ];
 
