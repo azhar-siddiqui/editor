@@ -38,15 +38,10 @@ import { toast } from "@/components/ui/toast";
 import { useNow } from "@/hooks/use-now";
 import { formatNumber } from "@/lib/format";
 
-import {
-  DOCUMENT_THEMES,
-  PAGE_MARGINS,
-  PAGE_SIZES,
-  PARAGRAPH_STYLES,
-  type StyleId,
-} from "./document-presets";
+import { DOCUMENT_THEMES, PAGE_MARGINS, PARAGRAPH_STYLES, type StyleId } from "./document-presets";
 import { FontFamilySelect, FontSizeInput, LineHeightSelect } from "./text-controls";
-import { useDocumentSettings } from "./use-document-settings";
+import { pageSizeDetail } from "./page-size-menu";
+import { resolvePageSize, useDocumentSettings } from "./use-document-settings";
 import type { EditorSnapshot } from "./use-editor-snapshot";
 
 const STYLE_ITEMS = PARAGRAPH_STYLES.map((style) => ({ label: style.label, value: style.id }));
@@ -181,7 +176,7 @@ function DocumentProperties({
   savedAt: Date | null;
 }) {
   const settings = useDocumentSettings();
-  const size = PAGE_SIZES.find((p) => p.id === settings.pageSize);
+  const size = resolvePageSize(settings.pageSize, settings.customPageSize);
   const margins = PAGE_MARGINS.find((m) => m.id === settings.margins);
   const theme = DOCUMENT_THEMES.find((t) => t.id === settings.themeId);
 
@@ -202,7 +197,7 @@ function DocumentProperties({
       </PanelSection>
       <Separator />
       <PanelSection title="Page setup">
-        <Stat label="Size" value={size ? `${size.label} (${size.detail})` : "—"} />
+        <Stat label="Size" value={`${size.label} (${pageSizeDetail(size)})`} />
         <Stat
           label="Orientation"
           value={settings.orientation === "portrait" ? "Portrait" : "Landscape"}

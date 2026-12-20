@@ -1,7 +1,6 @@
 import {
   IconBoxMargin,
   IconFileHorizontal,
-  IconFile,
   IconLayoutBottombar,
   IconLayoutSidebarRight,
   IconLineHeight,
@@ -30,7 +29,6 @@ import { formatPercent } from "@/lib/format";
 import {
   DOCUMENT_THEMES,
   PAGE_MARGINS,
-  PAGE_SIZES,
   PARAGRAPH_SPACINGS,
   type Orientation,
 } from "./document-presets";
@@ -42,6 +40,7 @@ import {
   RibbonRow,
   ShortcutKeys,
 } from "./ribbon-controls";
+import { PageSizeMenu } from "./page-size-menu";
 import type { PageOrientation } from "./use-page-orientation";
 import { useDocumentSettings } from "./use-document-settings";
 
@@ -215,7 +214,6 @@ function OrientationMenu({ orientation }: { orientation: PageOrientation }) {
 }
 
 export function LayoutTab({ orientation }: { orientation: PageOrientation }) {
-  const pageSize = useDocumentSettings((s) => s.pageSize);
   const margins = useDocumentSettings((s) => s.margins);
   const set = useDocumentSettings((s) => s.set);
 
@@ -229,13 +227,7 @@ export function LayoutTab({ orientation }: { orientation: PageOrientation }) {
           options={PAGE_MARGINS}
           onChange={(next) => set({ margins: next })}
         />
-        <ChoiceMenu
-          label="Size"
-          icon={IconFile}
-          value={pageSize}
-          options={PAGE_SIZES}
-          onChange={(next) => set({ pageSize: next })}
-        />
+        <PageSizeMenu />
         <OrientationMenu orientation={orientation} />
       </RibbonRow>
     </RibbonGroup>

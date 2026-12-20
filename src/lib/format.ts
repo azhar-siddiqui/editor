@@ -11,3 +11,8 @@ const plainPercentFormatter = new Intl.NumberFormat(undefined, {
 
 /** `1.25` → `125%` (no sign, for zoom levels and progress). */
 export const formatPercent = (ratio: number) => plainPercentFormatter.format(ratio);
+
+const measureFormatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+
+/** A length with at most two decimals, e.g. `21.59` or `29.7` (for page sizes in cm). */
+export const formatMeasure = (value: number) => measureFormatter.format(value);

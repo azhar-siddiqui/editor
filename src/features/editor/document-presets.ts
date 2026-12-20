@@ -247,13 +247,50 @@ export const PARAGRAPH_SPACINGS = [
 export type ParagraphSpacingId = (typeof PARAGRAPH_SPACINGS)[number]["id"];
 
 /** Page sizes in CSS pixels at 96 dpi. */
+/**
+ * Paper sizes, as Word lists them, in millimetres (portrait). The page is drawn at 96 CSS px per
+ * inch (pageSizePx). The menu shows each size in centimetres.
+ */
 export const PAGE_SIZES = [
-  { id: "a4", label: "A4", detail: "21 × 29.7 cm", width: 794, height: 1123 },
-  { id: "letter", label: "Letter", detail: "8.5 × 11 in", width: 816, height: 1056 },
-  { id: "legal", label: "Legal", detail: "8.5 × 14 in", width: 816, height: 1344 },
+  { id: "a4", label: "A4", group: "paper", widthMm: 210, heightMm: 297 },
+  { id: "letter", label: "US Letter", group: "paper", widthMm: 215.9, heightMm: 279.4 },
+  { id: "legal", label: "US Legal", group: "paper", widthMm: 215.9, heightMm: 355.6 },
+  { id: "a3", label: "A3", group: "paper", widthMm: 297, heightMm: 420 },
+  { id: "a5", label: "A5", group: "paper", widthMm: 148, heightMm: 210 },
+  { id: "a6", label: "A6", group: "paper", widthMm: 105, heightMm: 148 },
+  { id: "tabloid", label: "Tabloid", group: "paper", widthMm: 279.4, heightMm: 431.8 },
+  { id: "executive", label: "Executive", group: "paper", widthMm: 184.15, heightMm: 266.7 },
+  { id: "statement", label: "Statement", group: "paper", widthMm: 139.7, heightMm: 215.9 },
+  { id: "folio", label: "Folio (8.5 × 13 in)", group: "paper", widthMm: 215.9, heightMm: 330.2 },
+  { id: "quarto", label: "Quarto", group: "paper", widthMm: 215, heightMm: 275 },
+  { id: "10x14", label: "10 × 14 in", group: "paper", widthMm: 254, heightMm: 355.6 },
+  { id: "b4-jis", label: "B4 (JIS)", group: "paper", widthMm: 257, heightMm: 364 },
+  { id: "b5-jis", label: "B5 (JIS)", group: "paper", widthMm: 182, heightMm: 257 },
+  { id: "b5-iso", label: "B5 (ISO)", group: "paper", widthMm: 176, heightMm: 250 },
+  { id: "16k-184", label: "16K (184 × 260 mm)", group: "paper", widthMm: 184, heightMm: 260 },
+  { id: "16k-195", label: "16K (195 × 270 mm)", group: "paper", widthMm: 195, heightMm: 270 },
+  { id: "postcard", label: "Postcard", group: "paper", widthMm: 100, heightMm: 148 },
+  { id: "env-10", label: "Envelope #10", group: "envelope", widthMm: 104.775, heightMm: 241.3 },
+  { id: "env-dl", label: "Envelope DL", group: "envelope", widthMm: 110, heightMm: 220 },
+  { id: "env-c5", label: "Envelope C5", group: "envelope", widthMm: 162, heightMm: 229 },
+  { id: "env-b5", label: "Envelope B5", group: "envelope", widthMm: 176, heightMm: 250 },
+  {
+    id: "env-monarch",
+    label: "Envelope Monarch",
+    group: "envelope",
+    widthMm: 98.425,
+    heightMm: 190.5,
+  },
 ] as const;
 
-export type PageSizeId = (typeof PAGE_SIZES)[number]["id"];
+/** A preset, or "custom" for the size set in Custom size… */
+export type PageSizeId = (typeof PAGE_SIZES)[number]["id"] | "custom";
+
+/** Limits for Custom size…, in millimetres. */
+export const CUSTOM_PAGE_SIZE_MM = { min: 50, max: 1000 };
+
+/** Millimetres to CSS px (96 per inch), rounded to whole pixels. */
+export const mmToPx = (mm: number) => Math.round((mm / 25.4) * 96);
 
 export const PAGE_MARGINS = [
   { id: "narrow", label: "Narrow", detail: "1.27 cm all sides", x: 48, y: 48 },

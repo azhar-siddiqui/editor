@@ -6,6 +6,7 @@ import {
   DOCUMENT_THEMES,
   PAGE_MARGINS,
   PAGE_SIZES,
+  mmToPx,
   PARAGRAPH_SPACINGS,
   ZOOM_LEVELS,
   type Orientation,
@@ -14,6 +15,11 @@ import {
   type ParagraphSpacingId,
 } from "./document-presets";
 import type { HeaderFooterSettings } from "./header-footer";
+
+export interface CustomPageSize {
+  widthMm: number;
+  heightMm: number;
+}
 
 export type RibbonTab = "home" | "insert" | "design" | "layout" | "view";
 
@@ -25,6 +31,8 @@ interface DocumentSettings extends HeaderFooterSettings {
   themeId: string;
   paragraphSpacing: ParagraphSpacingId;
   pageSize: PageSizeId;
+  /** The size Custom size… set, used when pageSize is "custom". */
+  customPageSize: CustomPageSize;
   orientation: Orientation;
   margins: PageMarginId;
   set: (patch: Partial<Omit<DocumentSettings, "set" | "zoomBy">>) => void;
@@ -43,6 +51,7 @@ export const useDocumentSettings = create<DocumentSettings>()(
       themeId: "office",
       paragraphSpacing: "normal",
       pageSize: "a4",
+      customPageSize: { widthMm: 210, heightMm: 297 },
       orientation: "portrait",
       margins: "normal",
       headerText: "",
@@ -81,23 +90,39 @@ export function usePageGeometry() {
   const orientation = useDocumentSettings((s) => s.orientation);
   const marginsId = useDocumentSettings((s) => s.margins);
 
-  const size = PAGE_SIZES.find((p) => p.id === pageSize) ?? PAGE_SIZES[0];
+  const customPageSize = useDocumentSettings((s) => s.customPageSize);
+
+  const size = resolvePageSize(pageSize, customPageSize);
+  const width = mmToPx(size.widthMm);
+  const height = mmToPx(size.heightMm);
   const margins = PAGE_MARGINS.find((m) => m.id === marginsId) ?? PAGE_MARGINS[1];
   const sizes: Record<Orientation, { width: number; height: number }> = {
-    portrait: { width: size.width, height: size.height },
-    landscape: { width: size.height, height: size.width },
+    portrait: { width, height },
+    landscape: { width: height, height: width },
   };
+  // On small pages (A6, envelopes) wide margins would leave no room for text: keep each margin
+  // within 30% of the page's shorter side.
+  const limit = Math.round(Math.min(width, height) * 0.3);
 
   return {
     ...sizes[orientation],
     orientation,
     sizes,
-    marginX: margins.x,
-    marginY: margins.y,
+    marginX: Math.min(margins.x, limit),
+    marginY: Math.min(margins.y, limit),
   };
 }
 
 export type PageGeometry = ReturnType<typeof usePageGeometry>;
+
+/** The page size for a size setting: a preset, or the custom size (in millimetres). */
+export function resolvePageSize(
+  id: PageSizeId,
+  custom: CustomPageSize,
+): { label: string; widthMm: number; heightMm: number } {
+  if (id === "custom") return { label: "Custom size", ...custom };
+  return PAGE_SIZES.find((p) => p.id === id) ?? PAGE_SIZES[0];
+}
 
 /** CSS variables for the Design tab's theme and spacing, set on the page (and the printout). */
 export function useDocumentVariables(): Record<string, string> {
