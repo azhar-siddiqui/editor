@@ -13,7 +13,7 @@ import {
   type ParagraphSpacingId,
 } from "./document-presets";
 
-export type RibbonTab = "file" | "home" | "insert" | "design" | "layout" | "view";
+export type RibbonTab = "home" | "insert" | "design" | "layout" | "view";
 
 interface DocumentSettings {
   ribbonTab: RibbonTab;

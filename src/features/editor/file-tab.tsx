@@ -1,4 +1,5 @@
 import {
+  IconChevronDown,
   IconFileTypeDocx,
   IconFileTypePdf,
   IconFolderOpen,
@@ -15,11 +16,24 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Spinner } from "@/components/ui/spinner";
 
-import { LargeButton, RibbonGroup, RibbonRow } from "./ribbon-controls";
+import { ShortcutKeys } from "./ribbon-controls";
 import type { WordFiles } from "./use-word-files";
 
-export function FileTab({
+/** The File menu: open, export and print. Sits before the ribbon tabs as a dropdown. */
+export function FileMenu({
   onPrint,
   word,
 }: {
@@ -27,44 +41,49 @@ export function FileTab({
   word: WordFiles;
 }) {
   return (
-    <>
-      <RibbonGroup label="Open">
-        <RibbonRow>
-          <LargeButton
-            label="Open Word file"
-            icon={IconFolderOpen}
-            tooltip="Open a Word document (.docx) in place of this one"
-            shortcut={["O"]}
-            pending={word.busy === "import"}
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button variant="ghost" size="sm" className="font-medium" />}>
+        File
+        <IconChevronDown data-icon="inline-end" className="size-3.5 text-muted-foreground" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="w-60">
+        <DropdownMenuGroup>
+          <DropdownMenuItem
+            disabled={word.busy === "import"}
             onClick={() => void word.importWord()}
-          />
-        </RibbonRow>
-      </RibbonGroup>
-      <RibbonGroup label="Save & export">
-        <RibbonRow>
-          <LargeButton
-            label="Word (.docx)"
-            icon={IconFileTypeDocx}
-            tooltip="Save a copy as a Word document"
-            pending={word.busy === "export"}
+          >
+            {word.busy === "import" ? <Spinner /> : <IconFolderOpen />}
+            Open Word file…
+            <DropdownMenuShortcut>
+              <ShortcutKeys keys={["O"]} />
+            </DropdownMenuShortcut>
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Save & export</DropdownMenuLabel>
+          <DropdownMenuItem
+            disabled={word.busy === "export"}
             onClick={() => void word.exportWord()}
-          />
-          <LargeButton
-            label="Save as PDF"
-            icon={IconFileTypePdf}
-            tooltip="Save the document as a PDF file"
-            onClick={() => onPrint("pdf")}
-          />
-          <LargeButton
-            label="Print"
-            icon={IconPrinter}
-            tooltip="Print the document"
-            shortcut={["P"]}
-            onClick={() => onPrint("printer")}
-          />
-        </RibbonRow>
-      </RibbonGroup>
-    </>
+          >
+            {word.busy === "export" ? <Spinner /> : <IconFileTypeDocx />}
+            Word (.docx)
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => onPrint("pdf")}>
+            <IconFileTypePdf />
+            Save as PDF
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={() => onPrint("printer")}>
+          <IconPrinter />
+          Print…
+          <DropdownMenuShortcut>
+            <ShortcutKeys keys={["P"]} />
+          </DropdownMenuShortcut>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

@@ -44,7 +44,7 @@ import "./editor.css";
 import { ZOOM_LEVELS } from "./document-presets";
 import { HomeTab } from "./home-tab";
 import { InsertTab } from "./insert-tab";
-import { FileTab, ReplaceDocumentDialog } from "./file-tab";
+import { FileMenu, ReplaceDocumentDialog } from "./file-tab";
 import { DesignTab, LayoutTab, ViewTab } from "./page-tabs";
 import { PropertiesPanel } from "./properties-panel";
 import { ShortcutKeys, ToolbarButton } from "./ribbon-controls";
@@ -61,7 +61,6 @@ import { useEditorSnapshot, type EditorSnapshot } from "./use-editor-snapshot";
 import { PAGE_GAP, usePageLayout } from "./use-page-layout";
 
 const RIBBON_TABS: { id: RibbonTab; label: string }[] = [
-  { id: "file", label: "File" },
   { id: "home", label: "Home" },
   { id: "insert", label: "Insert" },
   { id: "design", label: "Design" },
@@ -88,7 +87,9 @@ function DocumentEditor({
   retrySave: () => void;
 }) {
   const snapshot = useEditorSnapshot(editor);
-  const ribbonTab = useDocumentSettings((s) => s.ribbonTab);
+  const storedTab = useDocumentSettings((s) => s.ribbonTab);
+  // Older saved settings may still point at the removed "file" tab.
+  const ribbonTab = RIBBON_TABS.some((tab) => tab.id === storedTab) ? storedTab : "home";
   const panelOpen = useDocumentSettings((s) => s.panelOpen);
   const set = useDocumentSettings((s) => s.set);
   const statusBarVisible = useDocumentSettings((s) => s.statusBarVisible);
@@ -122,6 +123,9 @@ function DocumentEditor({
             onClick={() => editor.chain().focus().redo().run()}
           />
         </div>
+        <div className="flex h-10 items-center self-end">
+          <FileMenu onPrint={(target) => void print(target)} word={word} />
+        </div>
         <TabsList variant="line" className="h-10 min-w-0 self-end">
           {RIBBON_TABS.map((tab) => (
             <TabsTrigger key={tab.id} value={tab.id} className="px-3">
@@ -153,7 +157,7 @@ function DocumentEditor({
         </div>
       </header>
 
-      <Ribbon editor={editor} snapshot={snapshot} onPrint={print} word={word} />
+      <Ribbon editor={editor} snapshot={snapshot} />
       <ReplaceDocumentDialog word={word} />
 
       {status === "error" && (
@@ -198,17 +202,7 @@ function DocumentEditor({
   );
 }
 
-function Ribbon({
-  editor,
-  snapshot,
-  onPrint,
-  word,
-}: {
-  editor: Editor;
-  snapshot: EditorSnapshot;
-  onPrint: (target: "printer" | "pdf") => Promise<void>;
-  word: WordFiles;
-}) {
+function Ribbon({ editor, snapshot }: { editor: Editor; snapshot: EditorSnapshot }) {
   return (
     <div className="border-b border-border bg-background">
       {RIBBON_TABS.map((tab) => (
@@ -217,7 +211,6 @@ function Ribbon({
           value={tab.id}
           className="flex h-24 items-stretch gap-3 overflow-hidden px-3 py-2"
         >
-          {tab.id === "file" && <FileTab onPrint={(target) => void onPrint(target)} word={word} />}
           {tab.id === "home" && <HomeTab editor={editor} snapshot={snapshot} />}
           {tab.id === "insert" && <InsertTab editor={editor} snapshot={snapshot} />}
           {tab.id === "design" && <DesignTab />}
