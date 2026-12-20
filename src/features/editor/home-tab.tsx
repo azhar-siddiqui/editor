@@ -11,9 +11,7 @@ import {
   IconIndentDecrease,
   IconIndentIncrease,
   IconItalic,
-  IconList,
   IconListCheck,
-  IconListNumbers,
   IconStrikethrough,
   IconSubscript,
   IconSuperscript,
@@ -35,6 +33,7 @@ import {
   ToolbarButton,
   ToolbarToggle,
 } from "./ribbon-controls";
+import { BulletPicker, NumberingPicker } from "./list-library";
 import { ColorMenu, FontFamilySelect, FontSizeInput, LineHeightSelect } from "./text-controls";
 import type { EditorSnapshot, TextAlignment } from "./use-editor-snapshot";
 
@@ -136,20 +135,8 @@ export function HomeTab({ editor, snapshot }: { editor: Editor; snapshot: Editor
 
       <RibbonGroup label="Paragraph">
         <RibbonRow>
-          <ToolbarToggle
-            label="Bulleted list"
-            icon={IconList}
-            shortcut={["Shift", "8"]}
-            pressed={snapshot.bulletList}
-            onPressedChange={() => chain().toggleBulletList().run()}
-          />
-          <ToolbarToggle
-            label="Numbered list"
-            icon={IconListNumbers}
-            shortcut={["Shift", "7"]}
-            pressed={snapshot.orderedList}
-            onPressedChange={() => chain().toggleOrderedList().run()}
-          />
+          <BulletPicker editor={editor} value={snapshot.bullet} />
+          <NumberingPicker editor={editor} value={snapshot.numbering} />
           <ToolbarToggle
             label="Checklist"
             icon={IconListCheck}

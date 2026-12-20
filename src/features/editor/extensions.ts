@@ -11,7 +11,13 @@ import { CharacterCount, Placeholder } from "@tiptap/extensions";
 import type { Transaction } from "@tiptap/pm/state";
 import StarterKit from "@tiptap/starter-kit";
 
-import type { StyleId } from "./document-presets";
+import {
+  BULLET_FORMATS,
+  NUMBERING_FORMATS,
+  type BulletId,
+  type NumberingId,
+  type StyleId,
+} from "./document-presets";
 import { FitTableView } from "./fit-table-view";
 import { PageBreak, PageLayout } from "./page-layout";
 
@@ -27,6 +33,13 @@ declare module "@tiptap/core" {
       setDocumentStyle: (style: StyleId) => ReturnType;
       indent: () => ReturnType;
       outdent: () => ReturnType;
+      /**
+       * Numbers the selection with a scheme from the numbering library (making it a numbered
+       * list first), or takes it out of the numbered list with `null`.
+       */
+      setNumbering: (format: NumberingId | null) => ReturnType;
+      /** Like setNumbering, for the bulleted list and its bullet library. */
+      setBullet: (bullet: BulletId | null) => ReturnType;
     };
   }
 }
@@ -59,6 +72,42 @@ const DocumentStyles = Extension.create({
             parseHTML: (element) => Number(element.getAttribute("data-indent")) || 0,
             renderHTML: (attributes) =>
               attributes.indent ? { "data-indent": String(attributes.indent as number) } : {},
+          },
+        },
+      },
+      {
+        // Set on the outermost bulleted list; nested lists keep their default bullets.
+        types: ["bulletList"],
+        attributes: {
+          bullet: {
+            default: null,
+            parseHTML: (element) => {
+              const value = element.getAttribute("data-bullet");
+              return BULLET_FORMATS.some((f) => f.id === value) ? value : null;
+            },
+            renderHTML: (attributes) =>
+              attributes.bullet ? { "data-bullet": attributes.bullet as string } : {},
+          },
+        },
+      },
+      {
+        // Set on the outermost numbered list; nested lists follow it (see editor.css).
+        types: ["orderedList"],
+        attributes: {
+          numbering: {
+            default: null,
+            parseHTML: (element) => {
+              const value = element.getAttribute("data-numbering");
+              return NUMBERING_FORMATS.some((f) => f.id === value) ? value : null;
+            },
+            // Also hands the list's start number to the CSS counters (`--list-start`).
+            renderHTML: (attributes) => {
+              const start = Number(attributes.start) || 1;
+              return {
+                ...(attributes.numbering && { "data-numbering": attributes.numbering as string }),
+                ...(start !== 1 && { style: `--list-start: ${start - 1}` }),
+              };
+            },
           },
         },
       },
@@ -115,9 +164,61 @@ const DocumentStyles = Extension.create({
           if (editor.isActive("taskItem")) return commands.liftListItem("taskItem");
           return shiftIndent(tr, dispatch, -1);
         },
+
+      setNumbering:
+        (format) =>
+        ({ editor, chain }) => {
+          const inList = editor.isActive("orderedList");
+          if (format === null) return inList ? chain().toggleOrderedList().run() : true;
+          return chain()
+            .command(({ commands }) => inList || commands.toggleOrderedList())
+            .command(({ tr }) =>
+              setOutermostListAttrs(tr, "orderedList", {
+                numbering: format === "decimal" ? null : format,
+              }),
+            )
+            .run();
+        },
+
+      setBullet:
+        (bullet) =>
+        ({ editor, chain }) => {
+          const inList = editor.isActive("bulletList");
+          if (bullet === null) return inList ? chain().toggleBulletList().run() : true;
+          return chain()
+            .command(({ commands }) => inList || commands.toggleBulletList())
+            .command(({ tr }) =>
+              setOutermostListAttrs(tr, "bulletList", {
+                bullet: bullet === "disc" ? null : bullet,
+              }),
+            )
+            .run();
+        },
     };
   },
 });
+
+/** Updates the outermost list of the given type around the selection. */
+function setOutermostListAttrs(tr: Transaction, type: string, attrs: Record<string, unknown>) {
+  const { $from } = tr.selection;
+  for (let depth = 1; depth <= $from.depth; depth++) {
+    const node = $from.node(depth);
+    if (node.type.name !== type) continue;
+    tr.setNodeMarkup($from.before(depth), undefined, { ...node.attrs, ...attrs });
+    return true;
+  }
+  return false;
+}
+
+/** Attributes of the outermost list of the given type around the cursor, or null outside one. */
+function outermostListAttrs(editor: Editor, type: string) {
+  const { $from } = editor.state.selection;
+  for (let depth = 1; depth <= $from.depth; depth++) {
+    const node = $from.node(depth);
+    if (node.type.name === type) return node.attrs;
+  }
+  return null;
+}
 
 function shiftIndent(
   tr: Transaction,
@@ -166,6 +267,18 @@ const ThemedColor = Color.extend({
     ];
   },
 });
+
+/** The numbering scheme of the numbered list around the cursor, or null outside one. */
+export function getNumbering(editor: Editor): NumberingId | null {
+  const attrs = outermostListAttrs(editor, "orderedList");
+  return attrs ? ((attrs.numbering as NumberingId | null) ?? "decimal") : null;
+}
+
+/** The bullet of the bulleted list around the cursor, or null outside one. */
+export function getBullet(editor: Editor): BulletId | null {
+  const attrs = outermostListAttrs(editor, "bulletList");
+  return attrs ? ((attrs.bullet as BulletId | null) ?? "disc") : null;
+}
 
 export function getDocumentStyle(editor: Editor): StyleId {
   for (const level of [1, 2, 3] as const) {

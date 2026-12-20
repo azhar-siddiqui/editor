@@ -2,7 +2,7 @@ import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
 
 import { PARAGRAPH_STYLES, type StyleId } from "./document-presets";
-import { getDocumentStyle } from "./extensions";
+import { getBullet, getDocumentStyle, getNumbering } from "./extensions";
 
 export type TextAlignment = "left" | "center" | "right" | "justify";
 
@@ -58,7 +58,9 @@ function takeSnapshot(editor: Editor) {
     fontSize: (textStyle.fontSize as string | undefined) ?? null,
     lineHeight: (textStyle.lineHeight as string | undefined) ?? null,
     bulletList: editor.isActive("bulletList"),
+    bullet: getBullet(editor),
     orderedList: editor.isActive("orderedList"),
+    numbering: getNumbering(editor),
     taskList: editor.isActive("taskList"),
     blockquote: editor.isActive("blockquote"),
     codeBlock: editor.isActive("codeBlock"),

@@ -73,6 +73,124 @@ export const PARAGRAPH_STYLES: StyleOption[] = [
   { id: "quote", label: "Quote" },
 ];
 
+/** Numbering schemes for numbered lists, from the numbering library next to the list button. */
+export type NumberingId =
+  | "decimal"
+  | "upper-alpha"
+  | "decimal-zero"
+  | "paren"
+  | "legal"
+  | "roman"
+  | "article";
+
+export interface NumberingOption {
+  id: NumberingId;
+  label: string;
+  /** Sample markers for the picker tile: level (0–2) and marker, one per line. */
+  sample: [level: 0 | 1 | 2, marker: string][];
+}
+
+/** Markers per level live in editor.css (`ol[data-numbering]`) and export-docx.ts. */
+export const NUMBERING_FORMATS: NumberingOption[] = [
+  {
+    id: "decimal",
+    label: "1. a. i.",
+    sample: [
+      [0, "1."],
+      [1, "a."],
+      [1, "b."],
+      [2, "i."],
+      [0, "2."],
+    ],
+  },
+  {
+    id: "upper-alpha",
+    label: "A. a. i.",
+    sample: [
+      [0, "A."],
+      [1, "a."],
+      [1, "b."],
+      [2, "i."],
+      [0, "B."],
+    ],
+  },
+  {
+    id: "decimal-zero",
+    label: "01. a. i.",
+    sample: [
+      [0, "01."],
+      [1, "a."],
+      [1, "b."],
+      [2, "i."],
+      [0, "02."],
+    ],
+  },
+  {
+    id: "paren",
+    label: "1) a) i)",
+    sample: [
+      [0, "1)"],
+      [1, "a)"],
+      [1, "b)"],
+      [2, "i)"],
+      [0, "2)"],
+    ],
+  },
+  {
+    id: "legal",
+    label: "1. 1.1. 1.1.1.",
+    sample: [
+      [0, "1."],
+      [1, "1.1."],
+      [1, "1.2."],
+      [2, "1.2.1."],
+      [0, "2."],
+    ],
+  },
+  {
+    id: "roman",
+    label: "I. A. 1.",
+    sample: [
+      [0, "I."],
+      [1, "A."],
+      [1, "B."],
+      [2, "1."],
+      [0, "II."],
+    ],
+  },
+  {
+    id: "article",
+    label: "Article I. Section 1.01",
+    sample: [
+      [0, "Article I."],
+      [1, "Section 1.01"],
+      [1, "Section 1.02"],
+      [2, "(a)"],
+      [0, "Article II."],
+    ],
+  },
+];
+
+/** Bullets for bulleted lists, from the bullet library next to the list button. */
+export type BulletId = "disc" | "circle" | "square" | "diamond" | "arrow" | "check" | "dash";
+
+export interface BulletOption {
+  id: BulletId;
+  label: string;
+  /** The first level's bullet; deeper levels keep ◦ and ▪. Also used in editor.css. */
+  symbol: string;
+}
+
+export const BULLET_FORMATS: BulletOption[] = [
+  { id: "disc", label: "Filled round bullet", symbol: "•" },
+  { id: "circle", label: "Hollow round bullet", symbol: "○" },
+  { id: "square", label: "Filled square bullet", symbol: "■" },
+  { id: "diamond", label: "Diamond bullet", symbol: "◆" },
+  { id: "arrow", label: "Arrow bullet", symbol: "➢" },
+  { id: "check", label: "Check mark bullet", symbol: "✓" },
+  { id: "dash", label: "Dash bullet", symbol: "–" },
+];
+
 /** Design tab themes: heading color and font pairing, applied to the whole page. */
 export interface DocumentTheme {
   id: string;

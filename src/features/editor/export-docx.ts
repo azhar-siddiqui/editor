@@ -22,6 +22,13 @@ import {
   type ParagraphChild,
 } from "docx";
 
+import {
+  BULLET_FORMATS,
+  NUMBERING_FORMATS,
+  type BulletId,
+  type NumberingId,
+} from "./document-presets";
+
 /**
  * Converts the editor's document to a Word file. Covers everything the editor can make: styles,
  * marks, colors, fonts, lists, checklists, tables, images, quotes, code, dividers, alignment,
@@ -51,8 +58,76 @@ const halfPoints = (px: number) => Math.round(px * 1.5);
 
 const BODY_SIZE_PX = 16;
 const INDENT_PX = 40;
-const BULLETS = "bullets";
-const NUMBERS = "numbers";
+/** One Word bullet definition per bullet in the bullet library. */
+const bulletsReference = (id: BulletId) => `bullets-${id}`;
+/** One Word numbering definition per scheme in the numbering library. */
+const numbersReference = (id: NumberingId) => `numbers-${id}`;
+
+type NumberFormat = (typeof LevelFormat)[keyof typeof LevelFormat];
+interface NumberLevel {
+  format: NumberFormat;
+  text: string;
+  /** Word's "legal" numbering: parent levels show as decimals ("Section 1.01", not "I.01"). */
+  legal?: boolean;
+}
+
+/** Word's levels for each scheme; mirrors the `ol[data-numbering]` markers in editor.css. */
+function numberLevel(id: NumberingId, level: number): NumberLevel {
+  const n = `%${level + 1}`;
+  const cycle = <T>(values: [T, T, T]) => values[level % 3] as T;
+  switch (id) {
+    case "decimal":
+      return {
+        format: cycle([LevelFormat.DECIMAL, LevelFormat.LOWER_LETTER, LevelFormat.LOWER_ROMAN]),
+        text: `${n}.`,
+      };
+    case "upper-alpha":
+      return {
+        format: cycle([
+          LevelFormat.UPPER_LETTER,
+          LevelFormat.LOWER_LETTER,
+          LevelFormat.LOWER_ROMAN,
+        ]),
+        text: `${n}.`,
+      };
+    case "decimal-zero":
+      return {
+        format: cycle([
+          LevelFormat.DECIMAL_ZERO,
+          LevelFormat.LOWER_LETTER,
+          LevelFormat.LOWER_ROMAN,
+        ]),
+        text: `${n}.`,
+      };
+    case "paren":
+      return {
+        format: cycle([LevelFormat.DECIMAL, LevelFormat.LOWER_LETTER, LevelFormat.LOWER_ROMAN]),
+        text: `${n})`,
+      };
+    case "legal":
+      return {
+        format: LevelFormat.DECIMAL,
+        text: `${Array.from({ length: level + 1 }, (_, i) => `%${i + 1}`).join(".")}.`,
+        legal: level > 0,
+      };
+    case "roman":
+      return {
+        format: cycle([LevelFormat.UPPER_ROMAN, LevelFormat.UPPER_LETTER, LevelFormat.DECIMAL]),
+        text: `${n}.`,
+      };
+    case "article":
+      if (level === 0) return { format: LevelFormat.UPPER_ROMAN, text: "Article %1." };
+      if (level === 1)
+        return { format: LevelFormat.DECIMAL_ZERO, text: "Section %1.%2", legal: true };
+      return {
+        format: level === 2 ? LevelFormat.LOWER_LETTER : LevelFormat.LOWER_ROMAN,
+        text: `(${n})`,
+      };
+  }
+}
+
+/** Room for each scheme's widest marker, in CSS pixels. */
+const NUMBER_HANGING: Partial<Record<NumberingId, number>> = { legal: 36, article: 84 };
 
 const STYLE_IDS = {
   "no-spacing": "NoSpacing",
@@ -206,6 +281,10 @@ interface Context {
   images: Map<string, ImageInfo | null>;
   contentWidth: number;
   listInstance: number;
+  /** Numbering scheme of the outermost numbered list being written; nested lists follow it. */
+  numbering: NumberingId;
+  /** Bullet of the outermost bulleted list being written. */
+  bullet: BulletId;
   /** Run formatting every text run starts from, e.g. bold in table header cells. */
   runBase?: Partial<IRunOptions>;
 }
@@ -326,7 +405,13 @@ function convertBlock(
       const ordered = node.type === "orderedList";
       // Each numbered list counts from 1, like in the editor.
       const instance = ordered && listLevel < 0 ? ++ctx.listInstance : ctx.listInstance;
-      const reference = ordered ? NUMBERS : BULLETS;
+      if (listLevel < 0) {
+        const numbering = node.attrs?.numbering as NumberingId | null | undefined;
+        const bullet = node.attrs?.bullet as BulletId | null | undefined;
+        ctx.numbering = ordered && numbering ? numbering : "decimal";
+        ctx.bullet = !ordered && bullet ? bullet : "disc";
+      }
+      const reference = ordered ? numbersReference(ctx.numbering) : bulletsReference(ctx.bullet);
       return (node.content ?? []).flatMap((item) =>
         (item.content ?? []).flatMap((child, index) =>
           child.type === "paragraph" && index === 0
@@ -460,24 +545,35 @@ export async function exportDocx(setup: DocxSetup): Promise<Blob> {
   await collectImages(setup.doc, images);
 
   const contentWidth = setup.width - setup.marginX * 2;
-  const ctx: Context = { images, contentWidth, listInstance: 0 };
+  const ctx: Context = {
+    images,
+    contentWidth,
+    listInstance: 0,
+    numbering: "decimal",
+    bullet: "disc",
+  };
   const body = convertBlocks(setup.doc.content, ctx);
 
   const headingColor = hexColor(setup.headingColor);
   const muted = hexColor("var(--muted-foreground)");
   const headingFont = fontName(setup.headingFont);
   const after = twips(setup.paragraphSpacingEm * BODY_SIZE_PX);
-  const listLevels = (
-    format: (typeof LevelFormat)[keyof typeof LevelFormat],
-    text: (level: number) => string,
-  ) =>
-    Array.from({ length: 9 }, (_, level) => ({
-      level,
-      format,
-      text: text(level),
-      alignment: AlignmentType.LEFT,
-      style: { paragraph: { indent: { left: twips(24 * (level + 1)), hanging: twips(18) } } },
-    }));
+  const listLevels = (level: (level: number) => NumberLevel, hanging = 18) =>
+    Array.from({ length: 9 }, (_, index) => {
+      const { format, text, legal } = level(index);
+      return {
+        level: index,
+        format,
+        text,
+        ...(legal && { isLegalNumberingStyle: true }),
+        alignment: AlignmentType.LEFT,
+        style: {
+          paragraph: {
+            indent: { left: twips(24 * (index + 1) + hanging - 18), hanging: twips(hanging) },
+          },
+        },
+      };
+    });
 
   const document = new Document({
     title: setup.title,
@@ -543,11 +639,17 @@ export async function exportDocx(setup: DocxSetup): Promise<Blob> {
     },
     numbering: {
       config: [
-        {
-          reference: BULLETS,
-          levels: listLevels(LevelFormat.BULLET, (l) => ["•", "◦", "▪"][l % 3] ?? "•"),
-        },
-        { reference: NUMBERS, levels: listLevels(LevelFormat.DECIMAL, (l) => `%${l + 1}.`) },
+        ...BULLET_FORMATS.map(({ id, symbol }) => ({
+          reference: bulletsReference(id),
+          levels: listLevels((l) => ({
+            format: LevelFormat.BULLET,
+            text: [symbol, "◦", "▪"][l % 3] ?? "•",
+          })),
+        })),
+        ...NUMBERING_FORMATS.map(({ id }) => ({
+          reference: numbersReference(id),
+          levels: listLevels((l) => numberLevel(id, l), NUMBER_HANGING[id]),
+        })),
       ],
     },
     sections: [
