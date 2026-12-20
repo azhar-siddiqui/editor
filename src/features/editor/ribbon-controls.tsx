@@ -6,6 +6,7 @@ import { modKey } from "@/components/title-bar/use-app-window";
 import { Button } from "@/components/ui/button";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { Separator } from "@/components/ui/separator";
+import { Spinner } from "@/components/ui/spinner";
 import { Toggle } from "@/components/ui/toggle";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -140,8 +141,11 @@ interface LargeButtonProps {
   label: string;
   icon: Icon;
   tooltip: string;
+  shortcut?: Shortcut;
   pressed?: boolean;
   disabled?: boolean;
+  /** Shows a spinner in place of the icon and disables the button while work runs. */
+  pending?: boolean;
   onClick?: () => void;
 }
 
@@ -150,8 +154,10 @@ export function LargeButton({
   label,
   icon: IconComponent,
   tooltip,
+  shortcut,
   pressed,
   disabled,
+  pending,
   onClick,
 }: LargeButtonProps) {
   return (
@@ -161,16 +167,16 @@ export function LargeButton({
           <Button
             variant="ghost"
             aria-pressed={pressed}
-            disabled={disabled}
+            disabled={disabled || pending}
             onClick={onClick}
             className="h-auto min-w-16 flex-col gap-1 px-2 py-1.5 text-xs font-normal aria-pressed:bg-muted"
           />
         }
       >
-        <IconComponent className="size-5" />
+        {pending ? <Spinner className="size-5" /> : <IconComponent className="size-5" />}
         {label}
       </TooltipTrigger>
-      <TooltipContent>{tooltip}</TooltipContent>
+      <TooltipLabel label={tooltip} shortcut={shortcut} />
     </Tooltip>
   );
 }

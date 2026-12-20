@@ -160,6 +160,49 @@
   --sidebar-ring: oklch(0.66 0.19 var(--brand-hue));
 }
 
+/* Paper is white: print with the light palette even when the app is in dark mode. */
+@media print {
+  /* html.dark matches the pre-paint style in index.html, so the page canvas turns white too. */
+  html.dark {
+    color-scheme: light;
+    --background: oklch(0.992 0.002 var(--brand-hue));
+    --foreground: oklch(0.21 0.02 var(--brand-hue));
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.21 0.02 var(--brand-hue));
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.21 0.02 var(--brand-hue));
+    --primary: oklch(0.53 0.22 var(--brand-hue));
+    --primary-foreground: oklch(0.99 0.005 var(--brand-hue));
+    --secondary: oklch(0.962 0.006 var(--brand-hue));
+    --secondary-foreground: oklch(0.27 0.02 var(--brand-hue));
+    --muted: oklch(0.962 0.006 var(--brand-hue));
+    --muted-foreground: oklch(0.52 0.02 var(--brand-hue));
+    --accent: oklch(0.955 0.02 var(--brand-hue));
+    --accent-foreground: oklch(0.42 0.17 var(--brand-hue));
+    --destructive: oklch(0.577 0.215 27.3);
+    --destructive-foreground: oklch(0.99 0 0);
+    --success: oklch(0.57 0.14 158);
+    --warning: oklch(0.64 0.16 62);
+    --info: oklch(0.56 0.18 245);
+    --border: oklch(0.915 0.008 var(--brand-hue));
+    --input: oklch(0.895 0.01 var(--brand-hue));
+    --ring: oklch(0.6 0.2 var(--brand-hue));
+    --chart-1: oklch(0.53 0.22 var(--brand-hue));
+    --chart-2: oklch(0.62 0.18 var(--brand-hue));
+    --chart-3: oklch(0.71 0.14 var(--brand-hue));
+    --chart-4: oklch(0.8 0.1 var(--brand-hue));
+    --chart-5: oklch(0.88 0.06 var(--brand-hue));
+    --sidebar: oklch(0.965 0.005 var(--brand-hue));
+    --sidebar-foreground: oklch(0.3 0.02 var(--brand-hue));
+    --sidebar-primary: oklch(0.53 0.22 var(--brand-hue));
+    --sidebar-primary-foreground: oklch(0.99 0.005 var(--brand-hue));
+    --sidebar-accent: oklch(0.925 0.014 var(--brand-hue));
+    --sidebar-accent-foreground: oklch(0.2 0.03 var(--brand-hue));
+    --sidebar-border: oklch(0.91 0.008 var(--brand-hue));
+    --sidebar-ring: oklch(0.6 0.2 var(--brand-hue));
+  }
+}
+
 /* ScrollArea writes these four on its viewport on every scroll frame. Base UI registers them as
    non-inherited everywhere but WebKit (the Tauri window), where it leaves them inherited, so
    every write restyled the whole scrolled subtree: ~130ms a frame for a 20-row table, measured

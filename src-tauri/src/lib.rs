@@ -11,6 +11,8 @@ fn greet(name: &str) -> String {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_fs::init())
         .setup(|app| {
             // The main window starts hidden and the frontend shows it after the first themed
             // paint (src/main.tsx). Safety net: show it anyway if that never happens.

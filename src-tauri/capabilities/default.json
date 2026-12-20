@@ -16,6 +16,9 @@
     "core:window:allow-is-focused",
     "core:window:allow-set-fullscreen",
     "core:window:allow-show",
-    "core:window:allow-set-focus"
+    "core:window:allow-set-focus",
+    "core:webview:allow-print",
+    "dialog:allow-save",
+    "fs:allow-write-file"
   ]
 }

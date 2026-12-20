@@ -1,0 +1,577 @@
+import type { JSONContent } from "@tiptap/core";
+import {
+  AlignmentType,
+  BorderStyle,
+  Document,
+  ExternalHyperlink,
+  HeadingLevel,
+  ImageRun,
+  LevelFormat,
+  Packer,
+  PageBreak,
+  PageOrientation,
+  Paragraph,
+  ShadingType,
+  Table,
+  TableCell,
+  TableRow,
+  TextRun,
+  WidthType,
+  type IParagraphOptions,
+  type IRunOptions,
+  type ParagraphChild,
+} from "docx";
+
+/**
+ * Converts the editor's document to a Word file. Covers everything the editor can make: styles,
+ * marks, colors, fonts, lists, checklists, tables, images, quotes, code, dividers, alignment,
+ * indents, line spacing and the page setup.
+ */
+
+export interface DocxSetup {
+  doc: JSONContent;
+  title: string;
+  /** Page size and margins in CSS pixels; orientation-aware like usePageGeometry. */
+  width: number;
+  height: number;
+  marginX: number;
+  marginY: number;
+  landscape: boolean;
+  headingColor: string;
+  headingFont: string;
+  bodyFont: string;
+  /** Space between paragraphs, in em (from the Design tab). */
+  paragraphSpacingEm: number;
+}
+
+/** 1 CSS px = 15 twips (1/20 pt, 96 px per inch). */
+const twips = (px: number) => Math.round(px * 15);
+/** CSS px → Word half-points. */
+const halfPoints = (px: number) => Math.round(px * 1.5);
+
+const BODY_SIZE_PX = 16;
+const INDENT_PX = 40;
+const BULLETS = "bullets";
+const NUMBERS = "numbers";
+
+const STYLE_IDS = {
+  "no-spacing": "NoSpacing",
+  title: "Title",
+  subtitle: "Subtitle",
+  "subtle-emphasis": "SubtleEmphasis",
+  quote: "Quote",
+} as const;
+
+/** "Inter Variable, sans-serif" → "Inter": the name Word looks up. */
+function fontName(stack: string) {
+  const first =
+    stack
+      .split(",")[0]
+      ?.trim()
+      .replace(/^["']|["']$/g, "") ?? "";
+  return first.replace(/\s+Variable$/i, "") || "Calibri";
+}
+
+const colorCache = new Map<string, string>();
+
+/**
+ * Resolves any CSS color (tokens, color-mix, oklch) to a hex Word understands, using the light
+ * palette as printed on paper. Translucent colors are blended onto white.
+ */
+function hexColor(css: string): string {
+  const cached = colorCache.get(css);
+  if (cached) return cached;
+
+  const root = document.documentElement;
+  const wasDark = root.classList.contains("dark");
+  // Read the light palette; style is recomputed synchronously, so nothing repaints.
+  if (wasDark) root.classList.remove("dark");
+  const probe = document.createElement("span");
+  probe.style.color = css;
+  document.body.append(probe);
+  const computed = getComputedStyle(probe).color;
+  probe.remove();
+  if (wasDark) root.classList.add("dark");
+
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 1;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  let hex = "000000";
+  if (context) {
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, 1, 1);
+    context.fillStyle = computed;
+    context.fillRect(0, 0, 1, 1);
+    const [r = 0, g = 0, b = 0] = context.getImageData(0, 0, 1, 1).data;
+    hex = [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("");
+  }
+  colorCache.set(css, hex);
+  return hex;
+}
+
+interface ImageInfo {
+  data: ArrayBuffer;
+  type: "png" | "jpg" | "gif" | "bmp";
+  width: number;
+  height: number;
+}
+
+async function loadImage(src: string): Promise<ImageInfo | null> {
+  try {
+    const blob = await (await fetch(src)).blob();
+    const formats: [string, ImageInfo["type"]][] = [
+      ["png", "png"],
+      ["jpeg", "jpg"],
+      ["jpg", "jpg"],
+      ["gif", "gif"],
+      ["bmp", "bmp"],
+    ];
+    const type = formats.find(([mime]) => blob.type.includes(mime))?.[1];
+    if (!type) return null;
+    const bitmap = await createImageBitmap(blob);
+    const info = {
+      data: await blob.arrayBuffer(),
+      type,
+      width: bitmap.width,
+      height: bitmap.height,
+    };
+    bitmap.close();
+    return info;
+  } catch {
+    return null;
+  }
+}
+
+/** Loads every image up front, since the conversion below is synchronous. */
+async function collectImages(node: JSONContent, images: Map<string, ImageInfo | null>) {
+  const src = node.type === "image" ? (node.attrs?.src as string | undefined) : undefined;
+  if (src && !images.has(src)) images.set(src, await loadImage(src));
+  for (const child of node.content ?? []) await collectImages(child, images);
+}
+
+type Mark = NonNullable<JSONContent["marks"]>[number];
+
+function runOptions(marks: Mark[] | undefined, base: Partial<IRunOptions> = {}) {
+  const options: { -readonly [K in keyof IRunOptions]?: IRunOptions[K] } = { ...base };
+  for (const mark of marks ?? []) {
+    const attrs = mark.attrs ?? {};
+    switch (mark.type) {
+      case "bold":
+        options.bold = true;
+        break;
+      case "italic":
+        options.italics = true;
+        break;
+      case "underline":
+        options.underline = {};
+        break;
+      case "strike":
+        options.strike = true;
+        break;
+      case "subscript":
+        options.subScript = true;
+        break;
+      case "superscript":
+        options.superScript = true;
+        break;
+      case "code":
+        options.font = "Courier New";
+        options.shading = { type: ShadingType.CLEAR, fill: "F1F1F4", color: "auto" };
+        break;
+      case "highlight":
+        options.shading = {
+          type: ShadingType.CLEAR,
+          fill: hexColor((attrs.color as string | undefined) ?? "yellow"),
+          color: "auto",
+        };
+        break;
+      case "link":
+        options.style = "Hyperlink";
+        break;
+      case "textStyle": {
+        if (attrs.color) options.color = hexColor(attrs.color as string);
+        if (attrs.fontFamily) options.font = fontName(attrs.fontFamily as string);
+        const size = Number.parseFloat((attrs.fontSize as string | null) ?? "");
+        if (size) options.size = halfPoints(size);
+        break;
+      }
+      default:
+        break;
+    }
+  }
+  return options as IRunOptions;
+}
+
+interface Context {
+  images: Map<string, ImageInfo | null>;
+  contentWidth: number;
+  listInstance: number;
+  /** Run formatting every text run starts from, e.g. bold in table header cells. */
+  runBase?: Partial<IRunOptions>;
+}
+
+/** The text runs of a paragraph or heading, with links and images. */
+function inlineChildren(node: JSONContent, ctx: Context) {
+  const children: ParagraphChild[] = [];
+  for (const child of node.content ?? []) {
+    if (child.type === "text") {
+      const run = new TextRun({ ...runOptions(child.marks, ctx.runBase), text: child.text ?? "" });
+      const link = child.marks?.find((m) => m.type === "link");
+      children.push(
+        link
+          ? new ExternalHyperlink({ link: (link.attrs?.href as string) ?? "", children: [run] })
+          : run,
+      );
+    } else if (child.type === "hardBreak") {
+      children.push(new TextRun({ break: 1 }));
+    } else if (child.type === "image") {
+      const image = imageRun(child, ctx);
+      if (image) children.push(image);
+    }
+  }
+  return children;
+}
+
+function imageRun(node: JSONContent, ctx: Context) {
+  const src = node.attrs?.src as string | undefined;
+  const info = src ? ctx.images.get(src) : null;
+  if (!info) return null;
+  const scale = Math.min(1, ctx.contentWidth / info.width);
+  return new ImageRun({
+    type: info.type,
+    data: info.data,
+    transformation: { width: info.width * scale, height: info.height * scale },
+    altText: {
+      name: "Image",
+      description: (node.attrs?.alt as string | undefined) ?? "",
+      title: (node.attrs?.title as string | undefined) ?? "",
+    },
+  });
+}
+
+/** Paragraph settings from a block's attributes: alignment, indent, line height. */
+function blockOptions(node: JSONContent): Partial<IParagraphOptions> {
+  const attrs = node.attrs ?? {};
+  const align = {
+    left: AlignmentType.LEFT,
+    center: AlignmentType.CENTER,
+    right: AlignmentType.RIGHT,
+    justify: AlignmentType.JUSTIFIED,
+  }[attrs.textAlign as string];
+
+  // Line height is a text style in the editor and a paragraph setting in Word.
+  const lineHeight = node.content
+    ?.flatMap((c) => c.marks ?? [])
+    .map((m) => Number.parseFloat((m.attrs?.lineHeight as string | null) ?? ""))
+    .find((value) => value > 0);
+
+  const indent = (attrs.indent as number | undefined) ?? 0;
+  return {
+    ...(align && { alignment: align }),
+    ...(indent > 0 && { indent: { left: twips(indent * INDENT_PX) } }),
+    ...(lineHeight && { spacing: { line: Math.round(lineHeight * 240) } }),
+  };
+}
+
+type Block = Paragraph | Table;
+
+function convertBlocks(
+  nodes: JSONContent[] | undefined,
+  ctx: Context,
+  extra: Partial<IParagraphOptions> = {},
+  listLevel = -1,
+): Block[] {
+  const blocks: Block[] = [];
+  for (const node of nodes ?? []) blocks.push(...convertBlock(node, ctx, extra, listLevel));
+  return blocks;
+}
+
+function convertBlock(
+  node: JSONContent,
+  ctx: Context,
+  extra: Partial<IParagraphOptions>,
+  listLevel: number,
+): Block[] {
+  switch (node.type ?? "") {
+    case "paragraph": {
+      const blockStyle = node.attrs?.blockStyle as keyof typeof STYLE_IDS | null | undefined;
+      return [
+        new Paragraph({
+          ...(blockStyle && { style: STYLE_IDS[blockStyle] }),
+          ...blockOptions(node),
+          ...extra,
+          children: inlineChildren(node, ctx),
+        }),
+      ];
+    }
+    case "heading": {
+      const level = node.attrs?.level as number;
+      const heading =
+        level === 1
+          ? HeadingLevel.HEADING_1
+          : level === 2
+            ? HeadingLevel.HEADING_2
+            : HeadingLevel.HEADING_3;
+      return [
+        new Paragraph({
+          heading,
+          ...blockOptions(node),
+          ...extra,
+          children: inlineChildren(node, ctx),
+        }),
+      ];
+    }
+    case "bulletList":
+    case "orderedList": {
+      const ordered = node.type === "orderedList";
+      // Each numbered list counts from 1, like in the editor.
+      const instance = ordered && listLevel < 0 ? ++ctx.listInstance : ctx.listInstance;
+      const reference = ordered ? NUMBERS : BULLETS;
+      return (node.content ?? []).flatMap((item) =>
+        (item.content ?? []).flatMap((child, index) =>
+          child.type === "paragraph" && index === 0
+            ? convertBlocks([child], ctx, {
+                ...extra,
+                numbering: { reference, level: listLevel + 1, ...(ordered && { instance }) },
+              })
+            : child.type === "paragraph"
+              ? convertBlocks([child], ctx, {
+                  ...extra,
+                  indent: { left: twips((listLevel + 2) * 24) },
+                })
+              : convertBlocks([child], ctx, extra, listLevel + 1),
+        ),
+      );
+    }
+    case "taskList":
+      return (node.content ?? []).flatMap((item) => {
+        const box = item.attrs?.checked ? "☒ " : "☐ ";
+        return (item.content ?? []).flatMap((child, index) => {
+          if (child.type !== "paragraph" || index > 0)
+            return convertBlocks([child], ctx, extra, listLevel + 1);
+          return [
+            new Paragraph({
+              ...blockOptions(child),
+              ...extra,
+              indent: { left: twips((listLevel + 1) * 24) },
+              children: [new TextRun({ text: box }), ...inlineChildren(child, ctx)],
+            }),
+          ];
+        });
+      });
+    case "blockquote":
+      return convertBlocks(node.content, ctx, {
+        ...extra,
+        indent: { left: twips(16) },
+        border: { left: { style: BorderStyle.SINGLE, size: 18, color: "D4D4D8", space: 8 } },
+      });
+    case "codeBlock": {
+      const lines = (node.content ?? [])
+        .map((c) => c.text ?? "")
+        .join("")
+        .split("\n");
+      return [
+        new Paragraph({
+          ...extra,
+          shading: { type: ShadingType.CLEAR, fill: "F1F1F4", color: "auto" },
+          children: lines.map(
+            (line, i) =>
+              new TextRun({
+                text: line,
+                font: "Courier New",
+                size: 20,
+                ...(i > 0 && { break: 1 }),
+              }),
+          ),
+        }),
+      ];
+    }
+    case "pageBreak":
+      return [new Paragraph({ children: [new PageBreak()] })];
+    case "horizontalRule":
+      return [
+        new Paragraph({
+          border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: "D4D4D8", space: 1 } },
+        }),
+      ];
+    case "image": {
+      const image = imageRun(node, ctx);
+      return image ? [new Paragraph({ ...extra, children: [image] })] : [];
+    }
+    case "table":
+      return [convertTable(node, ctx)];
+    default:
+      return convertBlocks(node.content, ctx, extra, listLevel);
+  }
+}
+
+function convertTable(node: JSONContent, ctx: Context) {
+  const rows = node.content ?? [];
+  const columns = Math.max(
+    1,
+    ...rows.map((row) =>
+      (row.content ?? []).reduce((n, cell) => n + ((cell.attrs?.colspan as number) || 1), 0),
+    ),
+  );
+  const columnWidth = Math.floor(twips(ctx.contentWidth) / columns);
+  const border = { style: BorderStyle.SINGLE, size: 4, color: "D4D4D8" };
+
+  return new Table({
+    width: { size: twips(ctx.contentWidth), type: WidthType.DXA },
+    columnWidths: Array.from({ length: columns }, () => columnWidth),
+    borders: {
+      top: border,
+      bottom: border,
+      left: border,
+      right: border,
+      insideHorizontal: border,
+      insideVertical: border,
+    },
+    rows: rows.map(
+      (row) =>
+        new TableRow({
+          children: (row.content ?? []).map((cell) => {
+            const header = cell.type === "tableHeader";
+            const span = (cell.attrs?.colspan as number) || 1;
+            const children = convertBlocks(
+              cell.content,
+              header ? { ...ctx, runBase: { bold: true } } : ctx,
+            );
+            return new TableCell({
+              columnSpan: span,
+              rowSpan: (cell.attrs?.rowspan as number) || 1,
+              width: { size: columnWidth * span, type: WidthType.DXA },
+              margins: { top: 80, bottom: 80, left: 120, right: 120 },
+              ...(header && {
+                shading: { type: ShadingType.CLEAR, fill: "F4F4F5", color: "auto" },
+              }),
+              children: children.length > 0 ? children : [new Paragraph({})],
+            });
+          }),
+          tableHeader: (row.content ?? []).every((cell) => cell.type === "tableHeader"),
+        }),
+    ),
+  });
+}
+
+/** Builds the .docx file for the document. */
+export async function exportDocx(setup: DocxSetup): Promise<Blob> {
+  const images = new Map<string, ImageInfo | null>();
+  await collectImages(setup.doc, images);
+
+  const contentWidth = setup.width - setup.marginX * 2;
+  const ctx: Context = { images, contentWidth, listInstance: 0 };
+  const body = convertBlocks(setup.doc.content, ctx);
+
+  const headingColor = hexColor(setup.headingColor);
+  const muted = hexColor("var(--muted-foreground)");
+  const headingFont = fontName(setup.headingFont);
+  const after = twips(setup.paragraphSpacingEm * BODY_SIZE_PX);
+  const listLevels = (
+    format: (typeof LevelFormat)[keyof typeof LevelFormat],
+    text: (level: number) => string,
+  ) =>
+    Array.from({ length: 9 }, (_, level) => ({
+      level,
+      format,
+      text: text(level),
+      alignment: AlignmentType.LEFT,
+      style: { paragraph: { indent: { left: twips(24 * (level + 1)), hanging: twips(18) } } },
+    }));
+
+  const document = new Document({
+    title: setup.title,
+    creator: "Editor",
+    styles: {
+      default: {
+        document: {
+          run: { font: fontName(setup.bodyFont), size: halfPoints(BODY_SIZE_PX), color: "27272A" },
+          paragraph: { spacing: { after, line: 360 } },
+        },
+        heading1: {
+          run: { font: headingFont, size: halfPoints(32), bold: true, color: headingColor },
+          paragraph: { spacing: { before: twips(24), after } },
+        },
+        heading2: {
+          run: { font: headingFont, size: halfPoints(24), bold: true, color: headingColor },
+          paragraph: { spacing: { before: twips(20), after } },
+        },
+        heading3: {
+          run: { font: headingFont, size: halfPoints(19), bold: true, color: headingColor },
+          paragraph: { spacing: { before: twips(16), after } },
+        },
+        hyperlink: { run: { color: hexColor("var(--primary)"), underline: {} } },
+      },
+      paragraphStyles: [
+        {
+          id: "NoSpacing",
+          name: "No Spacing",
+          basedOn: "Normal",
+          paragraph: { spacing: { after: 0, before: 0 } },
+        },
+        {
+          id: "Title",
+          name: "Title",
+          basedOn: "Normal",
+          next: "Normal",
+          run: { font: headingFont, size: halfPoints(40), bold: true },
+        },
+        {
+          id: "Subtitle",
+          name: "Subtitle",
+          basedOn: "Normal",
+          next: "Normal",
+          run: { font: headingFont, size: halfPoints(20), color: muted },
+        },
+        {
+          id: "SubtleEmphasis",
+          name: "Subtle Emphasis",
+          basedOn: "Normal",
+          run: { italics: true, color: muted },
+        },
+        {
+          id: "Quote",
+          name: "Quote",
+          basedOn: "Normal",
+          run: { italics: true, color: muted },
+          paragraph: {
+            alignment: AlignmentType.CENTER,
+            indent: { left: twips(32), right: twips(32) },
+          },
+        },
+      ],
+    },
+    numbering: {
+      config: [
+        {
+          reference: BULLETS,
+          levels: listLevels(LevelFormat.BULLET, (l) => ["•", "◦", "▪"][l % 3] ?? "•"),
+        },
+        { reference: NUMBERS, levels: listLevels(LevelFormat.DECIMAL, (l) => `%${l + 1}.`) },
+      ],
+    },
+    sections: [
+      {
+        properties: {
+          page: {
+            // Word wants the portrait size plus the orientation.
+            size: {
+              width: twips(Math.min(setup.width, setup.height)),
+              height: twips(Math.max(setup.width, setup.height)),
+              orientation: setup.landscape ? PageOrientation.LANDSCAPE : PageOrientation.PORTRAIT,
+            },
+            margin: {
+              top: twips(setup.marginY),
+              bottom: twips(setup.marginY),
+              left: twips(setup.marginX),
+              right: twips(setup.marginX),
+            },
+          },
+        },
+        children: body.length > 0 ? body : [new Paragraph({})],
+      },
+    ],
+  });
+
+  return Packer.toBlob(document);
+}

@@ -2,8 +2,10 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
 import {
+  DOCUMENT_THEMES,
   PAGE_MARGINS,
   PAGE_SIZES,
+  PARAGRAPH_SPACINGS,
   ZOOM_LEVELS,
   type Orientation,
   type PageMarginId,
@@ -11,7 +13,7 @@ import {
   type ParagraphSpacingId,
 } from "./document-presets";
 
-export type RibbonTab = "home" | "insert" | "design" | "layout" | "view";
+export type RibbonTab = "file" | "home" | "insert" | "design" | "layout" | "view";
 
 interface DocumentSettings {
   ribbonTab: RibbonTab;
@@ -73,5 +75,20 @@ export function usePageGeometry() {
     height: landscape ? size.width : size.height,
     marginX: margins.x,
     marginY: margins.y,
+  };
+}
+
+/** CSS variables for the Design tab's theme and spacing, set on the page (and the printout). */
+export function useDocumentVariables(): Record<string, string> {
+  const themeId = useDocumentSettings((s) => s.themeId);
+  const spacingId = useDocumentSettings((s) => s.paragraphSpacing);
+  const theme = DOCUMENT_THEMES.find((t) => t.id === themeId) ?? DOCUMENT_THEMES[0];
+  const spacing = PARAGRAPH_SPACINGS.find((s) => s.id === spacingId) ?? PARAGRAPH_SPACINGS[1];
+
+  return {
+    "--doc-heading-color": theme?.headingColor ?? "var(--foreground)",
+    "--doc-heading-font": theme?.headingFont ?? "inherit",
+    "--doc-body-font": theme?.bodyFont ?? "inherit",
+    "--doc-paragraph-spacing": spacing.value,
   };
 }

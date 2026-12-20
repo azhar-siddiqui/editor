@@ -8,6 +8,7 @@ import {
   IconColumnRemove,
   IconLink,
   IconListCheck,
+  IconPageBreak,
   IconPhoto,
   IconRowInsertBottom,
   IconRowInsertTop,
@@ -98,6 +99,13 @@ export function InsertTab({ editor, snapshot }: { editor: Editor; snapshot: Edit
 
       <RibbonGroup label="Blocks">
         <RibbonRow>
+          <LargeButton
+            label="Page break"
+            icon={IconPageBreak}
+            tooltip="Start the next text on a new page"
+            shortcut={["Enter"]}
+            onClick={() => chain().setPageBreak().run()}
+          />
           <LargeButton
             label="Divider"
             icon={IconSeparatorHorizontal}

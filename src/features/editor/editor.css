@@ -284,3 +284,70 @@
 .doc-content ::selection {
   background: color-mix(in oklch, var(--primary) 22%, transparent);
 }
+
+/* Pages: spacers push blocks to the next sheet (page-layout.ts). */
+.doc-content .page-spacer {
+  margin: 0 !important;
+  pointer-events: none;
+}
+
+.doc-content .page-spacer + li {
+  margin-top: 0.25em;
+}
+
+/* A manual page break takes no room; the page layout starts the next block on a new page. */
+.doc-content div[data-type="page-break"] {
+  height: 0;
+  margin: 0 !important;
+}
+
+.doc-content div[data-type="page-break"].ProseMirror-selectednode {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Printing: only the print-only copy filled by print-document.ts is printed. */
+#doc-print-root {
+  display: none;
+}
+
+@media print {
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+    background: none !important;
+  }
+
+  body > :not(#doc-print-root) {
+    display: none !important;
+  }
+
+  #doc-print-root {
+    display: block;
+    color: var(--card-foreground);
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  #doc-print-root .doc-content {
+    min-height: 0;
+  }
+
+  /* Keep headings with what follows, and don't split small blocks across pages. */
+  .doc-content :where(h1, h2, h3, p[data-style="title"], p[data-style="subtitle"]) {
+    break-after: avoid;
+  }
+
+  .doc-content :where(tr, img, pre, blockquote, li) {
+    break-inside: avoid;
+  }
+
+  .doc-content div[data-type="page-break"] {
+    break-after: page;
+  }
+
+  .doc-content a {
+    color: inherit;
+  }
+}

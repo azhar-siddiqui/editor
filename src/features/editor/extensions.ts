@@ -12,6 +12,7 @@ import type { Transaction } from "@tiptap/pm/state";
 import StarterKit from "@tiptap/starter-kit";
 
 import type { StyleId } from "./document-presets";
+import { PageBreak, PageLayout } from "./page-layout";
 
 /** Paragraph variants that aren't headings ("Title", "Quote", …). */
 type BlockStyle = Exclude<StyleId, "normal" | "heading-1" | "heading-2" | "heading-3">;
@@ -165,5 +166,7 @@ export function createExtensions() {
     CharacterCount,
     Placeholder.configure({ placeholder: "Start writing…" }),
     DocumentStyles,
+    PageBreak,
+    PageLayout,
   ];
 }
