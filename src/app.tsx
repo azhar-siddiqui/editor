@@ -28,7 +28,8 @@ export function App() {
         layout.frame === "sidebar" && !fullWindow ? "bg-sidebar" : "bg-background",
       )}
     >
-      <TitleBar subtitle={current?.title} hidden={fullWindow} />
+      {/* The Editor page would read "Editor / Editor", so it falls back to the bar's default. */}
+      <TitleBar subtitle={current?.title === "Editor" ? undefined : current?.title} />
       {layout.id === "topnav" && !fullWindow && <TopNav />}
       <SidebarProvider
         // Rail layout keeps the sidebar collapsed to icons; others remember the user's choice.

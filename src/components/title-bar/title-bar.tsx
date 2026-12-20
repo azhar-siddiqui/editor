@@ -33,18 +33,9 @@ import { onWindowBarMouseDown, TrafficLightInset, WindowActions } from "./window
 type TitleBarProps = {
   title?: string;
   subtitle?: string;
-  /**
-   * Leaves the bar out for full-window pages, whose own top bar carries the window frame (see
-   * window-frame.tsx). The ⌘K palette still works.
-   */
-  hidden?: boolean;
 };
 
-export function TitleBar({
-  title = "Editor",
-  subtitle = "Untitled document",
-  hidden,
-}: TitleBarProps) {
+export function TitleBar({ title = "Editor", subtitle = "Untitled document" }: TitleBarProps) {
   const { focused } = useWindowState();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const layout = useLayout();
@@ -61,8 +52,6 @@ export function TitleBar({
   }, []);
 
   const showControls = platform === "windows" || platform === "linux";
-
-  if (hidden) return <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />;
 
   return (
     <>

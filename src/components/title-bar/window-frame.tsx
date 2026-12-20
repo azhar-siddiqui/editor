@@ -10,9 +10,8 @@ import { appWindow, platform, useWindowState } from "./use-app-window";
 import { WindowControls } from "./window-controls";
 
 /**
- * The window frame's parts, shared by the title bar and by full-window pages (the editor) whose
- * own top bar stands in for it: dragging, room for macOS's traffic lights, and the right-hand
- * actions with the Windows/Linux window buttons.
+ * The window frame's parts, used by the title bar: dragging, room for macOS's traffic lights,
+ * and the right-hand actions with the Windows/Linux window buttons.
  */
 
 const INTERACTIVE = "button, a, input, textarea, select, [role='button'], [data-no-drag]";

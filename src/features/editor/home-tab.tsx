@@ -1,3 +1,4 @@
+import { useRef, useState } from "react";
 import {
   IconAlignCenter,
   IconAlignJustified,
@@ -21,18 +22,12 @@ import {
 import type { Editor } from "@tiptap/core";
 
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "cn";
 
-import { PARAGRAPH_STYLES, type StyleId } from "./document-presets";
+import { PARAGRAPH_STYLES, type StyleId, type StyleOption } from "./document-presets";
 import {
   RibbonGroup,
   RibbonRow,
@@ -207,42 +202,36 @@ export function HomeTab({ editor, snapshot }: { editor: Editor; snapshot: Editor
 }
 
 function StyleGallery({ editor, active }: { editor: Editor; active: StyleId }) {
+  const [open, setOpen] = useState(false);
+  // Set when a tile in the popup applies a style, so closing hands focus back to the page
+  // instead of the chevron.
+  const picked = useRef(false);
   const apply = (style: StyleId) => editor.chain().focus().setDocumentStyle(style).run();
 
   return (
-    <div className="flex min-w-0 items-center gap-1">
+    <div className="flex min-w-0 items-center gap-1.5">
       <div className="flex min-w-0 gap-1.5 overflow-hidden p-0.5">
         {PARAGRAPH_STYLES.map((style) => (
-          <Button
+          <StyleTile
             key={style.id}
-            variant="ghost"
-            aria-pressed={active === style.id}
+            style={style}
+            active={active === style.id}
             onClick={() => apply(style.id)}
-            className={cn(
-              "h-14 w-22 shrink-0 flex-col items-stretch justify-center gap-1 border-border bg-card px-2 py-1 font-normal",
-              "aria-pressed:border-primary aria-pressed:bg-primary/5 aria-pressed:ring-2 aria-pressed:ring-primary/25",
-            )}
-          >
-            <span
-              className={cn(
-                "h-6 overflow-hidden text-left leading-6 whitespace-nowrap font-(family-name:--doc-body-font)",
-                STYLE_PREVIEW_CLASS[style.id],
-              )}
-            >
-              AaBbCc
-            </span>
-            <span className="truncate text-center text-xs text-muted-foreground">
-              {style.label}
-            </span>
-          </Button>
+          />
         ))}
       </div>
-      <DropdownMenu>
+      <Popover open={open} onOpenChange={setOpen}>
         <Tooltip>
           <TooltipTrigger
             render={
-              <DropdownMenuTrigger
-                render={<Button variant="ghost" size="icon-sm" aria-label="All styles" />}
+              <PopoverTrigger
+                render={
+                  <Button
+                    variant="secondary"
+                    aria-label="All styles"
+                    className="h-14 w-6 shrink-0 px-0"
+                  />
+                }
               />
             }
           >
@@ -250,16 +239,64 @@ function StyleGallery({ editor, active }: { editor: Editor; active: StyleId }) {
           </TooltipTrigger>
           <TooltipContent>All styles</TooltipContent>
         </Tooltip>
-        <DropdownMenuContent align="end" className="w-48">
-          <DropdownMenuRadioGroup value={active} onValueChange={(value: StyleId) => apply(value)}>
-            {PARAGRAPH_STYLES.map((style) => (
-              <DropdownMenuRadioItem key={style.id} value={style.id}>
-                {style.label}
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-        </DropdownMenuContent>
-      </DropdownMenu>
+        <PopoverContent
+          align="end"
+          sideOffset={6}
+          aria-label="All styles"
+          finalFocus={() => {
+            if (!picked.current) return true;
+            picked.current = false;
+            return false;
+          }}
+          className="grid w-auto grid-cols-3 gap-1.5 p-1.5 sm:grid-cols-5"
+        >
+          {PARAGRAPH_STYLES.map((style) => (
+            <StyleTile
+              key={style.id}
+              style={style}
+              active={active === style.id}
+              onClick={() => {
+                picked.current = true;
+                apply(style.id);
+                setOpen(false);
+              }}
+            />
+          ))}
+        </PopoverContent>
+      </Popover>
     </div>
+  );
+}
+
+/** A gallery tile: the style's look ("AaBbCc") over its name. */
+function StyleTile({
+  style,
+  active,
+  onClick,
+}: {
+  style: StyleOption;
+  active: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <Button
+      variant="ghost"
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn(
+        "h-14 w-22 shrink-0 flex-col items-stretch justify-center gap-1 border-border bg-card px-2 py-1 font-normal",
+        "aria-pressed:border-primary aria-pressed:bg-primary/5 aria-pressed:ring-2 aria-pressed:ring-primary/25",
+      )}
+    >
+      <span
+        className={cn(
+          "h-6 overflow-hidden text-left leading-6 whitespace-nowrap font-(family-name:--doc-body-font)",
+          STYLE_PREVIEW_CLASS[style.id],
+        )}
+      >
+        AaBbCc
+      </span>
+      <span className="truncate text-center text-xs text-muted-foreground">{style.label}</span>
+    </Button>
   );
 }

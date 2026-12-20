@@ -47,7 +47,7 @@ Work in this order. It keeps changes right the first time and keeps context (tok
 ## 2. Check (read only what you need)
 
 - Search before reading: `rg` for the symbol or class, then read just the relevant lines, not whole files.
-- Reuse before writing: check `src/components/ui/`, `src/components/`, `src/hooks/`, `src/lib/format.ts` and the nearest existing feature (e.g. `src/features/dashboard/`) for a pattern to copy.
+- Reuse before writing: check `src/components/ui/`, `src/components/`, `src/hooks/`, `src/lib/format.ts` and the nearest existing feature (e.g. `src/features/editor/`) for a pattern to copy.
 - Don't re-read a file you just read or edited, and don't re-derive what this file already states.
 - For broad searches across many files, delegate to a subagent (Explore) and keep only its conclusion.
 
@@ -66,7 +66,7 @@ Work in this order. It keeps changes right the first time and keeps context (tok
 
 # Design System
 
-This is a desktop POS app (Tauri 2 + React 19). Every screen must look like part of one product. These rules apply to all UI code; most of them are enforced by `vp check` (see **Guardrails** below).
+This is a desktop document editor (Tauri 2 + React 19, Tiptap/ProseMirror) with Word import/export. Every screen must look like part of one product. These rules apply to all UI code; most of them are enforced by `vp check` (see **Guardrails** below).
 
 ## Stack facts
 
@@ -89,7 +89,7 @@ This is a desktop POS app (Tauri 2 + React 19). Every screen must look like part
 ## 2. Use tokens, never raw values
 
 - **Colors: semantic tokens only.** `bg-background`, `bg-card`, `bg-muted`, `bg-primary`, `text-foreground`, `text-muted-foreground`, `border-border`, `ring-ring`, `text-destructive`, `bg-sidebar`.
-  - Status: `success` (paid, in stock), `warning` (low stock, pending), `info`, `destructive` (void, error, refund). Use tinted surfaces like `bg-success/10 text-success`.
+  - Status: `success` (saved, exported), `warning` (unsaved changes, pending), `info`, `destructive` (delete, error, discard). Use tinted surfaces like `bg-success/10 text-success`.
   - Not allowed: hex/rgb/oklch in classNames or styles, Tailwind palette colors (`bg-blue-500`, `text-gray-400`), `bg-white`/`bg-black`.
   - Need a new color? Add a variable to both `:root` and `.dark` in `App.css`, map it in `@theme inline`, then use it.
 - **Brand and surfaces:** one brand hue drives `primary`, `ring`, `chart-*` and the faint tint in every neutral. Change it only via `--brand-hue` in `App.css`. Users can switch accent, corner radius, font and layout in the Appearance menu (`src/components/appearance/`). To add an option, add it to the preset lists in `appearance.ts`. Never hard-code a hue, radius or font family in a component. For shell decisions (sidebar or not, toggles, borders) use `useLayout()` and its traits from `LAYOUT_TRAITS`; never check layout ids in feature code. Navigation items live in `src/components/navigation.ts` and are shared by the sidebar and the top nav. Surfaces from back to front: `bg-sidebar` (app frame and title bar) → `bg-background` (inset content panel) → `bg-card` → `bg-popover`. Don't skip levels, e.g. no `bg-sidebar` inside a card.
@@ -107,13 +107,13 @@ This is a desktop POS app (Tauri 2 + React 19). Every screen must look like part
 - Never put content or interactive elements on top of the title bar. Its drag behavior skips `button, a, input, [role=button], [data-no-drag]`.
 - Design for the minimum window (900×600) up to full screen. Use `flex`/`grid` with `min-w-0` and `truncate`. Avoid fixed widths for content.
 - Page structure: page header (title + primary action on the right), then content. Standard page padding is `p-6`, with `gap-4`/`gap-6` between sections.
-- Navigation: use the `Sidebar` component. Use `ResizablePanelGroup` for split views like the cart and product grid.
+- Navigation: use the `Sidebar` component. Use `ResizablePanelGroup` for split views like the document and its properties panel.
 
-## 4. POS-specific usability
+## 4. Editor usability
 
-- **Touch-friendly:** primary checkout actions use `size="lg"` (or bigger). Keep spacing between tap targets at `gap-2` or more.
-- **Keyboard-first:** every frequent action has a shortcut. Show it with `Kbd` in tooltips and menus, and register it in the ⌘K command palette (`title-bar.tsx`). Use `⌘` on macOS and `Ctrl` elsewhere (`modKey` from `use-app-window.ts`).
-- **Money:** never format by hand. Use `Intl.NumberFormat` through one shared helper in `src/lib/format.ts`; create it when first needed. Show money with `tabular-nums`, right-aligned in tables.
+- **Ribbon and toolbars:** dense controls use `size="sm"`/`icon-sm` with `size-3.5` icons; keep related controls grouped and separated with `Separator`. Keep spacing between tap targets at `gap-1` or more.
+- **Keyboard-first:** every frequent action has a shortcut. Show it with `Kbd` in tooltips and menus, and register it in the ⌘K command palette with `useRegisterCommands` (`src/hooks/use-command-registry.ts`). Use `⌘` on macOS and `Ctrl` elsewhere (`modKey` from `use-app-window.ts`).
+- **Numbers:** never format by hand. Use the shared `Intl.NumberFormat` helpers in `src/lib/format.ts` (`formatNumber`, `formatPercent`; add new ones there). Show counts, page numbers and zoom with `tabular-nums`.
 - **Dates:** `date-fns`.
 
 ## 5. Every state is designed
@@ -122,7 +122,7 @@ This is a desktop POS app (Tauri 2 + React 19). Every screen must look like part
 - **Empty:** `Empty`, with an icon, a one-line explanation and a primary action.
 - **Error:** `Alert variant="destructive"` with a retry option.
 - **Feedback:** `toast` for completed actions. Never use `alert()`.
-- **Destructive actions** (void sale, delete product, refund) must be confirmed with `AlertDialog`, using a `destructive` button.
+- **Destructive actions** (delete a document, discard unsaved changes) must be confirmed with `AlertDialog`, using a `destructive` button.
 - **Disabled and pending:** disable the button and show a `Spinner` inside it. Don't hide the button.
 
 ## 6. Forms
@@ -136,7 +136,7 @@ This is a desktop POS app (Tauri 2 + React 19). Every screen must look like part
 - Every icon-only button needs an `aria-label` and a `Tooltip`.
 - **Cursors:** everything clickable shows a pointer and anything disabled shows not-allowed. Both come from global rules in `App.css` (`@layer base`), so don't add `cursor-pointer` per component. Never put `cursor-default` on an interactive element; it overrides the global rule. Custom clickable elements need a proper role (`role="button"`, etc.) to get the pointer.
 - Never remove focus styles. Everything must work with the keyboard alone.
-- Don't use color as the only signal: pair status colors with text or an icon (e.g. a `Badge` that says "Paid").
+- Don't use color as the only signal: pair status colors with text or an icon (e.g. a `Badge` that says "Unsaved").
 - Check contrast in **both** light and dark themes.
 
 ## 8. Code structure
@@ -144,7 +144,7 @@ This is a desktop POS app (Tauri 2 + React 19). Every screen must look like part
 - File names in kebab-case. Components in PascalCase, using named exports.
 - `src/components/ui/`: shadcn primitives only.
 - `src/components/`: shared app components (title bar, theme, app-wide patterns).
-- `src/features/<feature>/`: feature screens and their local components and hooks (e.g. `features/checkout/`).
+- `src/features/<feature>/`: feature screens and their local components and hooks (e.g. `features/editor/`).
 - `src/hooks/use-*.ts`: shared hooks. `src/lib/`: pure helpers.
 - Import with the `@/` alias, never long relative paths into `components/ui`.
 - Talk to Tauri (`@tauri-apps/api`) through small wrappers or hooks, like `use-app-window.ts`. Keep the UI working in plain `vp run dev` (browser) by checking `isDesktop`.
