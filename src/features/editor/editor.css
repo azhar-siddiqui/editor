@@ -22,6 +22,19 @@
   margin-top: var(--doc-paragraph-spacing);
 }
 
+/* Portrait pages among landscape ones have narrower text: the page layout sets this on each
+   top-level block of the narrower section (page-layout.ts). It doesn't inherit, so nested
+   blocks keep their own margins. */
+@property --section-inset {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+.doc-content > * {
+  margin-inline: var(--section-inset);
+}
+
 .doc-content :where(h1, h2, h3) {
   font-family: var(--doc-heading-font);
   color: var(--doc-heading-color);
@@ -91,28 +104,28 @@
 
 /* Indent levels from the Increase indent button. */
 .doc-content [data-indent="1"] {
-  margin-left: 2.5rem;
+  margin-left: calc(var(--section-inset) + 2.5rem);
 }
 .doc-content [data-indent="2"] {
-  margin-left: 5rem;
+  margin-left: calc(var(--section-inset) + 5rem);
 }
 .doc-content [data-indent="3"] {
-  margin-left: 7.5rem;
+  margin-left: calc(var(--section-inset) + 7.5rem);
 }
 .doc-content [data-indent="4"] {
-  margin-left: 10rem;
+  margin-left: calc(var(--section-inset) + 10rem);
 }
 .doc-content [data-indent="5"] {
-  margin-left: 12.5rem;
+  margin-left: calc(var(--section-inset) + 12.5rem);
 }
 .doc-content [data-indent="6"] {
-  margin-left: 15rem;
+  margin-left: calc(var(--section-inset) + 15rem);
 }
 .doc-content [data-indent="7"] {
-  margin-left: 17.5rem;
+  margin-left: calc(var(--section-inset) + 17.5rem);
 }
 .doc-content [data-indent="8"] {
-  margin-left: 20rem;
+  margin-left: calc(var(--section-inset) + 20rem);
 }
 
 /* Inline marks. */
@@ -508,6 +521,35 @@
   outline-offset: 2px;
 }
 
+/* A section break (Layout › Orientation) takes no room, like a page break; a small label after
+   the text above it says what the next pages are. */
+.doc-content div[data-type="section-break"] {
+  position: relative;
+  height: 0;
+  margin: 0 !important;
+  /* Lines the label up with the text above, in a narrower section too. */
+  padding-left: var(--section-inset);
+}
+
+.doc-content div[data-type="section-break"]::after {
+  position: absolute;
+  top: 0.5rem;
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+  content: "Section break · Portrait pages";
+  pointer-events: none;
+}
+
+.doc-content div[data-type="section-break"][data-orientation="landscape"]::after {
+  content: "Section break · Landscape pages";
+}
+
+.doc-content div[data-type="section-break"].ProseMirror-selectednode {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
 /* Header and footer text in the page margins (page-margin-band.tsx). */
 .doc-margin-band {
   font-family: var(--doc-body-font);
@@ -552,6 +594,10 @@
 
   .doc-content div[data-type="page-break"] {
     break-after: page;
+  }
+
+  .doc-content div[data-type="section-break"]::after {
+    content: none;
   }
 
   .doc-content a {

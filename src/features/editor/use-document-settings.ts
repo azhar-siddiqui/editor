@@ -71,7 +71,11 @@ export const useDocumentSettings = create<DocumentSettings>()(
   ),
 );
 
-/** Page width, height and margins in CSS pixels for the current page setup. */
+/**
+ * Page width, height and margins in CSS pixels for the current page setup. `width` and `height`
+ * are the first section's (the document's orientation); `sizes` has both orientations, for
+ * documents with landscape and portrait pages.
+ */
 export function usePageGeometry() {
   const pageSize = useDocumentSettings((s) => s.pageSize);
   const orientation = useDocumentSettings((s) => s.orientation);
@@ -79,15 +83,21 @@ export function usePageGeometry() {
 
   const size = PAGE_SIZES.find((p) => p.id === pageSize) ?? PAGE_SIZES[0];
   const margins = PAGE_MARGINS.find((m) => m.id === marginsId) ?? PAGE_MARGINS[1];
-  const landscape = orientation === "landscape";
+  const sizes: Record<Orientation, { width: number; height: number }> = {
+    portrait: { width: size.width, height: size.height },
+    landscape: { width: size.height, height: size.width },
+  };
 
   return {
-    width: landscape ? size.height : size.width,
-    height: landscape ? size.width : size.height,
+    ...sizes[orientation],
+    orientation,
+    sizes,
     marginX: margins.x,
     marginY: margins.y,
   };
 }
+
+export type PageGeometry = ReturnType<typeof usePageGeometry>;
 
 /** CSS variables for the Design tab's theme and spacing, set on the page (and the printout). */
 export function useDocumentVariables(): Record<string, string> {

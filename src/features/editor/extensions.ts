@@ -19,7 +19,7 @@ import {
   type StyleId,
 } from "./document-presets";
 import { FitTableView } from "./fit-table-view";
-import { PageBreak, PageLayout, PageNumberField } from "./page-layout";
+import { PageBreak, PageLayout, PageNumberField, SectionBreak } from "./page-layout";
 
 /** Paragraph variants that aren't headings ("Title", "Quote", …). */
 type BlockStyle = Exclude<StyleId, "normal" | "heading-1" | "heading-2" | "heading-3">;
@@ -414,6 +414,7 @@ export function createExtensions() {
     Placeholder.configure({ placeholder: "Start writing…" }),
     DocumentStyles,
     PageBreak,
+    SectionBreak,
     PageNumberField,
     PageLayout,
   ];

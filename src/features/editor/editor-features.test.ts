@@ -272,6 +272,19 @@ describe("word round trip", () => {
     expect(xml(/^word\/settings\.xml$/)).toContain("evenAndOddHeaders");
   });
 
+  it("exports a landscape section between portrait pages", async () => {
+    const e = make(
+      '<p>first</p><div data-type="section-break" data-orientation="landscape"></div><p>wide</p><div data-type="section-break" data-orientation="portrait"></div><p>last</p>',
+    );
+    const xml = await documentXml(e);
+    expect(xml.match(/<w:sectPr/g)).toHaveLength(3);
+    expect(xml.match(/w:orient="landscape"/g)).toHaveLength(1);
+    // Word keeps a section's properties in its last paragraph: "wide" ends the landscape one.
+    const paragraphs = xml.split("</w:p>");
+    expect(paragraphs.find((p) => p.includes("wide"))).toContain('w:orient="landscape"');
+    expect(paragraphs.find((p) => p.includes("first"))).toContain('w:orient="portrait"');
+  });
+
   it("keeps plain table rows out of the header", async () => {
     const e = make(
       "<table><tbody><tr><td><p>a</p></td><td><p>b</p></td></tr><tr><td><p>c</p></td><td><p>d</p></td></tr></tbody></table>",

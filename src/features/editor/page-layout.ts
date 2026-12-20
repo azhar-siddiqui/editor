@@ -1,8 +1,9 @@
 import { Extension, Node } from "@tiptap/core";
+import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
-import type { PageNumberFormatId } from "./document-presets";
+import type { Orientation, PageNumberFormatId } from "./document-presets";
 
 /**
  * Word-style pages on screen. The document is one flow of text; this plugin adds invisible
@@ -19,7 +20,45 @@ export interface Spacer {
   columns?: number;
 }
 
-export const pageLayoutKey = new PluginKey<DecorationSet>("pageLayout");
+/**
+ * How wide each section's text is. The editor is as wide as the widest page; blocks in a
+ * narrower section (portrait pages among landscape ones) are inset on both sides by `inset`.
+ */
+export interface SectionGeometry {
+  /** The first section's orientation (the document setting). */
+  first: Orientation;
+  inset: Record<Orientation, number>;
+}
+
+interface PageLayoutState {
+  spacers: DecorationSet;
+  insets: DecorationSet;
+  geometry: SectionGeometry | null;
+}
+
+export const pageLayoutKey = new PluginKey<PageLayoutState>("pageLayout");
+
+/** Transaction meta that sends the section geometry to the plugin. */
+export const SECTION_GEOMETRY_META = "sectionGeometry";
+
+function insetDecorations(doc: ProseMirrorNode, geometry: SectionGeometry | null) {
+  if (!geometry || (geometry.inset.portrait === 0 && geometry.inset.landscape === 0))
+    return DecorationSet.empty;
+  const decorations: Decoration[] = [];
+  let orientation = geometry.first;
+  doc.forEach((node, pos) => {
+    if (node.type.name === "pageBreak") return;
+    // A section break shows its label under the text above it, so it keeps that section's inset.
+    const inset = geometry.inset[orientation];
+    if (node.type.name === "sectionBreak") orientation = node.attrs.orientation as Orientation;
+    if (inset === 0) return;
+    // A non-inherited variable (editor.css): it moves only the top-level block.
+    decorations.push(
+      Decoration.node(pos, pos + node.nodeSize, { style: `--section-inset: ${inset}px` }),
+    );
+  });
+  return DecorationSet.create(doc, decorations);
+}
 
 function spacerWidget({ pos, height, columns }: Spacer) {
   return Decoration.widget(
@@ -54,18 +93,37 @@ export const PageLayout = Extension.create({
 
   addProseMirrorPlugins() {
     return [
-      new Plugin<DecorationSet>({
+      new Plugin<PageLayoutState>({
         key: pageLayoutKey,
         state: {
-          init: () => DecorationSet.empty,
-          apply: (tr, set) => {
-            const spacers = tr.getMeta(pageLayoutKey) as Spacer[] | undefined;
-            if (spacers) return DecorationSet.create(tr.doc, spacers.map(spacerWidget));
-            return set.map(tr.mapping, tr.doc);
+          init: () => ({
+            spacers: DecorationSet.empty,
+            insets: DecorationSet.empty,
+            geometry: null,
+          }),
+          apply: (tr, previous) => {
+            const spacerMeta = tr.getMeta(pageLayoutKey) as Spacer[] | undefined;
+            const spacers = spacerMeta
+              ? DecorationSet.create(tr.doc, spacerMeta.map(spacerWidget))
+              : previous.spacers.map(tr.mapping, tr.doc);
+            // null resets the geometry (the layout hook is going away).
+            const geometryMeta = tr.getMeta(SECTION_GEOMETRY_META) as
+              | SectionGeometry
+              | null
+              | undefined;
+            const geometry = geometryMeta === undefined ? previous.geometry : geometryMeta;
+            const insets =
+              geometry !== previous.geometry || tr.docChanged
+                ? insetDecorations(tr.doc, geometry)
+                : previous.insets;
+            return { spacers, insets, geometry };
           },
         },
         props: {
-          decorations: (state) => pageLayoutKey.getState(state),
+          decorations: (state) => {
+            const { spacers, insets } = pageLayoutKey.getState(state)!;
+            return insets === DecorationSet.empty ? spacers : spacers.add(state.doc, insets.find());
+          },
         },
       }),
     ];
@@ -129,6 +187,39 @@ export const PageBreak = Node.create({
 
   addKeyboardShortcuts() {
     return { "Mod-Enter": () => this.editor.commands.setPageBreak() };
+  },
+});
+
+/**
+ * A section break (Layout › Orientation › This page / From this page on): starts a new page,
+ * and the pages from here to the next section break have this orientation. Made and removed by
+ * setOrientation (page-sections.ts), which keeps one only where the orientation changes.
+ */
+export const SectionBreak = Node.create({
+  name: "sectionBreak",
+  group: "block",
+  atom: true,
+  selectable: true,
+
+  addAttributes() {
+    return {
+      orientation: {
+        default: "landscape" satisfies Orientation,
+        parseHTML: (element) =>
+          element.getAttribute("data-orientation") === "portrait" ? "portrait" : "landscape",
+        renderHTML: (attributes: { orientation: string }) => ({
+          "data-orientation": attributes.orientation,
+        }),
+      },
+    };
+  },
+
+  parseHTML() {
+    return [{ tag: 'div[data-type="section-break"]' }];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return ["div", { ...HTMLAttributes, "data-type": "section-break" }];
   },
 });
 

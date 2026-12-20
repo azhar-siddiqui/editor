@@ -62,7 +62,8 @@ import {
 } from "./use-document-settings";
 import { useWordFiles, type WordFiles } from "./use-word-files";
 import { useEditorSnapshot, type EditorSnapshot } from "./use-editor-snapshot";
-import { PAGE_GAP, usePageLayout } from "./use-page-layout";
+import { usePageLayout, type PageLayout } from "./use-page-layout";
+import { usePageOrientation, type PageOrientation } from "./use-page-orientation";
 
 const RIBBON_TABS: { id: RibbonTab; label: string }[] = [
   { id: "home", label: "Home" },
@@ -98,7 +99,9 @@ function DocumentEditor({
   const set = useDocumentSettings((s) => s.set);
   const statusBarVisible = useDocumentSettings((s) => s.statusBarVisible);
   const page = usePageGeometry();
-  const { pages, currentPage } = usePageLayout(editor, page);
+  const layout = usePageLayout(editor, page);
+  const pages = layout.pages.length;
+  const orientation = usePageOrientation(editor, layout);
 
   const print = useDocumentPrint(editor);
   const word = useWordFiles(editor);
@@ -161,7 +164,7 @@ function DocumentEditor({
         </div>
       </header>
 
-      <Ribbon editor={editor} snapshot={snapshot} />
+      <Ribbon editor={editor} snapshot={snapshot} orientation={orientation} />
       <ReplaceDocumentDialog word={word} />
 
       {status === "error" && (
@@ -181,7 +184,7 @@ function DocumentEditor({
 
       <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1">
         <ResizablePanel id="document" minSize={320}>
-          <DocumentCanvas editor={editor} page={page} pages={pages} />
+          <DocumentCanvas editor={editor} page={page} layout={layout} />
         </ResizablePanel>
         {panelOpen && (
           <>
@@ -196,7 +199,7 @@ function DocumentEditor({
       </ResizablePanelGroup>
       {statusBarVisible && (
         <StatusBar
-          currentPage={currentPage}
+          currentPage={layout.currentPage}
           pages={pages}
           words={snapshot.words}
           characters={snapshot.characters}
@@ -206,7 +209,15 @@ function DocumentEditor({
   );
 }
 
-function Ribbon({ editor, snapshot }: { editor: Editor; snapshot: EditorSnapshot }) {
+function Ribbon({
+  editor,
+  snapshot,
+  orientation,
+}: {
+  editor: Editor;
+  snapshot: EditorSnapshot;
+  orientation: PageOrientation;
+}) {
   return (
     <div className="border-b border-border bg-background">
       {RIBBON_TABS.map((tab) => (
@@ -218,7 +229,7 @@ function Ribbon({ editor, snapshot }: { editor: Editor; snapshot: EditorSnapshot
           {tab.id === "home" && <HomeTab editor={editor} snapshot={snapshot} />}
           {tab.id === "insert" && <InsertTab editor={editor} snapshot={snapshot} />}
           {tab.id === "design" && <DesignTab />}
-          {tab.id === "layout" && <LayoutTab />}
+          {tab.id === "layout" && <LayoutTab orientation={orientation} />}
           {tab.id === "view" && <ViewTab />}
         </TabsContent>
       ))}
@@ -256,54 +267,58 @@ function SaveIndicator({ status }: { status: SaveStatus }) {
 function DocumentCanvas({
   editor,
   page,
-  pages,
+  layout,
 }: {
   editor: Editor;
   page: ReturnType<typeof usePageGeometry>;
-  pages: number;
+  layout: PageLayout;
 }) {
   const zoom = useDocumentSettings((s) => s.zoom);
   const variables = useDocumentVariables();
   const headerFooter = useHeaderFooter();
   const lines = marginBands(headerFooter);
-  const totalHeight = pages * page.height + (pages - 1) * PAGE_GAP;
+  const { pages, width } = layout;
+  const lastPage = pages[pages.length - 1];
+  const totalHeight = lastPage ? lastPage.top + lastPage.height : page.height;
 
   return (
     <div className="flex h-full min-w-0 flex-col bg-muted">
       <ScrollArea className="min-h-0 flex-1">
         <div className="flex min-w-fit justify-center p-8">
           {/* Reserve the scaled size so scrolling matches what is drawn. */}
-          <div
-            className="shrink-0"
-            style={{ width: page.width * zoom, height: totalHeight * zoom }}
-          >
+          <div className="shrink-0" style={{ width: width * zoom, height: totalHeight * zoom }}>
             <div
               className="relative origin-top-left"
               style={
                 {
-                  width: page.width,
+                  width,
                   minHeight: totalHeight,
                   transform: `scale(${zoom})`,
                   ...variables,
                 } as CSSProperties
               }
             >
-              {/* One sheet per page; the text flows over them, pushed past the gaps. */}
-              {Array.from({ length: pages }, (_, index) => {
+              {/* One sheet per page, centered; the text flows over them, pushed past the gaps. */}
+              {pages.map((sheet, index) => {
                 const { header, footer } = lines[pageVariant(index + 1)];
                 return (
                   <div
-                    key={index}
+                    key={sheet.top}
                     aria-hidden
-                    className="absolute inset-x-0 rounded-sm border border-border bg-card shadow-sm"
-                    style={{ top: index * (page.height + PAGE_GAP), height: page.height }}
+                    className="absolute rounded-sm border border-border bg-card shadow-sm"
+                    style={{
+                      top: sheet.top,
+                      left: (width - sheet.width) / 2,
+                      width: sheet.width,
+                      height: sheet.height,
+                    }}
                   >
                     {header && (
                       <PageMarginBand
                         line={header}
                         band="header"
                         page={index + 1}
-                        pages={pages}
+                        pages={pages.length}
                         settings={headerFooter}
                         marginX={page.marginX}
                         marginY={page.marginY}
@@ -314,7 +329,7 @@ function DocumentCanvas({
                         line={footer}
                         band="footer"
                         page={index + 1}
-                        pages={pages}
+                        pages={pages.length}
                         settings={headerFooter}
                         marginX={page.marginX}
                         marginY={page.marginY}
@@ -323,6 +338,7 @@ function DocumentCanvas({
                   </div>
                 );
               })}
+              {/* The widest pages' margins; narrower sections are inset further (page-layout.ts). */}
               <EditorContent
                 editor={editor}
                 className="relative flex flex-col"

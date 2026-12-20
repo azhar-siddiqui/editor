@@ -732,8 +732,11 @@ function bandParts(
   band: "header" | "footer",
   contentWidth: number,
   make: (paragraph: Paragraph) => Header | Footer,
+  /** Only the document's first section has a first-page header. */
+  firstSection: boolean,
 ) {
-  const { margins, oddEven, differentFirst } = setup;
+  const { margins, oddEven } = setup;
+  const differentFirst = setup.differentFirst && firstSection;
   const line = (variant: keyof MarginBands) => margins[variant][band];
   if (!line("odd") && !(differentFirst && line("first")) && !(oddEven && line("even")))
     return undefined;
@@ -774,10 +777,27 @@ export async function exportDocx(setup: DocxSetup): Promise<Blob> {
   const images = new Map<string, ImageInfo | null>();
   await collectImages(setup.doc, images);
 
-  const contentWidth = setup.width - setup.marginX * 2;
+  // Sections (Layout › Orientation): the blocks between section breaks, with their orientation.
+  const portrait = {
+    width: Math.min(setup.width, setup.height),
+    height: Math.max(setup.width, setup.height),
+  };
+  const groups: { landscape: boolean; content: JSONContent[] }[] = [
+    { landscape: setup.landscape, content: [] },
+  ];
+  for (const node of setup.doc.content ?? []) {
+    if (node.type === "sectionBreak")
+      groups.push({ landscape: node.attrs?.orientation !== "portrait", content: [] });
+    else groups[groups.length - 1]!.content.push(node);
+  }
+  // A section break at the very start leaves nothing before it.
+  if (groups.length > 1 && groups[0]!.content.length === 0) groups.shift();
+  const widthOf = (landscape: boolean) =>
+    (landscape ? portrait.height : portrait.width) - setup.marginX * 2;
+
   const ctx: Context = {
     images,
-    contentWidth,
+    contentWidth: widthOf(groups[0]!.landscape),
     listInstance: 0,
     activeInstance: null,
     numbering: "decimal",
@@ -785,7 +805,10 @@ export async function exportDocx(setup: DocxSetup): Promise<Blob> {
     customStarts: new Map(),
     bullet: "disc",
   };
-  const body = convertBlocks(setup.doc.content, ctx);
+  const bodies = groups.map((group) => {
+    ctx.contentWidth = widthOf(group.landscape);
+    return convertBlocks(group.content, ctx);
+  });
 
   const headingColor = hexColor(setup.headingColor);
   const muted = hexColor("var(--muted-foreground)");
@@ -810,12 +833,6 @@ export async function exportDocx(setup: DocxSetup): Promise<Blob> {
     });
 
   const headerFooter = setup.headerFooter;
-  const headers =
-    headerFooter &&
-    bandParts(headerFooter, "header", contentWidth, (p) => new Header({ children: [p] }));
-  const footers =
-    headerFooter &&
-    bandParts(headerFooter, "footer", contentWidth, (p) => new Footer({ children: [p] }));
 
   const document = new Document({
     title: setup.title,
@@ -899,16 +916,38 @@ export async function exportDocx(setup: DocxSetup): Promise<Blob> {
         })),
       ],
     },
-    sections: [
-      {
+    // Each section gets its own headers, so their tab stops fit its page width.
+    sections: groups.map((group, index) => {
+      const body = bodies[index] ?? [];
+      const width = widthOf(group.landscape);
+      const firstSection = index === 0;
+      const headers =
+        headerFooter &&
+        bandParts(
+          headerFooter,
+          "header",
+          width,
+          (p) => new Header({ children: [p] }),
+          firstSection,
+        );
+      const footers =
+        headerFooter &&
+        bandParts(
+          headerFooter,
+          "footer",
+          width,
+          (p) => new Footer({ children: [p] }),
+          firstSection,
+        );
+      return {
         properties: {
-          ...(headerFooter?.differentFirst && { titlePage: true }),
+          ...(firstSection && headerFooter?.differentFirst && { titlePage: true }),
           page: {
             // Word wants the portrait size plus the orientation.
             size: {
-              width: twips(Math.min(setup.width, setup.height)),
-              height: twips(Math.max(setup.width, setup.height)),
-              orientation: setup.landscape ? PageOrientation.LANDSCAPE : PageOrientation.PORTRAIT,
+              width: twips(portrait.width),
+              height: twips(portrait.height),
+              orientation: group.landscape ? PageOrientation.LANDSCAPE : PageOrientation.PORTRAIT,
             },
             margin: {
               top: twips(setup.marginY),
@@ -919,9 +958,10 @@ export async function exportDocx(setup: DocxSetup): Promise<Blob> {
               header: twips(setup.marginY / 2 - 8),
               footer: twips(setup.marginY / 2 - 8),
             },
+            // Numbering starts in the first section and runs on through the others.
             ...(headerFooter && {
               pageNumbers: {
-                start: headerFooter.pageNumberStart,
+                ...(firstSection && { start: headerFooter.pageNumberStart }),
                 formatType: PAGE_NUMBER_FORMAT[headerFooter.pageNumberStyle],
               },
             }),
@@ -930,8 +970,8 @@ export async function exportDocx(setup: DocxSetup): Promise<Blob> {
         ...(headers && { headers }),
         ...(footers && { footers }),
         children: body.length > 0 ? body : [new Paragraph({})],
-      },
-    ],
+      };
+    }),
   });
 
   return Packer.toBlob(document);

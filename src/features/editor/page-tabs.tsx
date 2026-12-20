@@ -16,15 +16,33 @@ import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatPercent } from "@/lib/format";
 
-import { DOCUMENT_THEMES, PAGE_MARGINS, PAGE_SIZES, PARAGRAPH_SPACINGS } from "./document-presets";
-import { LargeButton, RibbonGroup, RibbonRow, ShortcutKeys } from "./ribbon-controls";
+import {
+  DOCUMENT_THEMES,
+  PAGE_MARGINS,
+  PAGE_SIZES,
+  PARAGRAPH_SPACINGS,
+  type Orientation,
+} from "./document-presets";
+import {
+  LargeButton,
+  MENU_TRIGGER_CLASS,
+  MenuTriggerFace,
+  RibbonGroup,
+  RibbonRow,
+  ShortcutKeys,
+} from "./ribbon-controls";
+import type { PageOrientation } from "./use-page-orientation";
 import { useDocumentSettings } from "./use-document-settings";
 
 interface MenuOption {
@@ -121,9 +139,83 @@ export function DesignTab() {
   );
 }
 
-export function LayoutTab() {
+const ORIENTATIONS: { id: Orientation; label: string; icon: Icon }[] = [
+  { id: "portrait", label: "Portrait", icon: IconRectangleVertical },
+  { id: "landscape", label: "Landscape", icon: IconFileHorizontal },
+];
+
+/**
+ * Orientation, like Word's Orientation with "Apply to": the whole document, the page with the
+ * cursor (or the selected pages), or every page from this one on.
+ */
+function OrientationMenu({ orientation }: { orientation: PageOrientation }) {
+  const TriggerIcon =
+    (orientation.document ?? orientation.current) === "landscape"
+      ? IconFileHorizontal
+      : IconRectangleVertical;
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant="ghost"
+            title="Portrait or landscape pages"
+            className={MENU_TRIGGER_CLASS}
+          />
+        }
+      >
+        <MenuTriggerFace icon={<TriggerIcon />} label="Orientation" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-52">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Whole document</DropdownMenuLabel>
+          <DropdownMenuRadioGroup
+            value={orientation.document ?? ""}
+            onValueChange={(next: Orientation) => orientation.apply("document", next)}
+          >
+            {ORIENTATIONS.map(({ id, label, icon: OptionIcon }) => (
+              <DropdownMenuRadioItem key={id} value={id} closeOnClick>
+                <OptionIcon />
+                {label}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>
+            {orientation.multiplePages ? "Selected pages" : "This page"}
+          </DropdownMenuLabel>
+          <DropdownMenuRadioGroup
+            value={orientation.multiplePages ? "" : orientation.current}
+            onValueChange={(next: Orientation) => orientation.apply("pages", next)}
+          >
+            {ORIENTATIONS.map(({ id, label, icon: OptionIcon }) => (
+              <DropdownMenuRadioItem key={id} value={id} closeOnClick>
+                <OptionIcon />
+                {label}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>From this page on</DropdownMenuLabel>
+          {ORIENTATIONS.map(({ id, label, icon: OptionIcon }) => (
+            <DropdownMenuItem key={id} onClick={() => orientation.apply("onward", id)}>
+              <OptionIcon />
+              {label}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+export function LayoutTab({ orientation }: { orientation: PageOrientation }) {
   const pageSize = useDocumentSettings((s) => s.pageSize);
-  const orientation = useDocumentSettings((s) => s.orientation);
   const margins = useDocumentSettings((s) => s.margins);
   const set = useDocumentSettings((s) => s.set);
 
@@ -144,20 +236,7 @@ export function LayoutTab() {
           options={PAGE_SIZES}
           onChange={(next) => set({ pageSize: next })}
         />
-        <LargeButton
-          label="Portrait"
-          icon={IconRectangleVertical}
-          tooltip="Tall pages"
-          pressed={orientation === "portrait"}
-          onClick={() => set({ orientation: "portrait" })}
-        />
-        <LargeButton
-          label="Landscape"
-          icon={IconFileHorizontal}
-          tooltip="Wide pages"
-          pressed={orientation === "landscape"}
-          onClick={() => set({ orientation: "landscape" })}
-        />
+        <OrientationMenu orientation={orientation} />
       </RibbonRow>
     </RibbonGroup>
   );

@@ -100,7 +100,7 @@ function PositionChoices({ edge }: { edge: Edge }) {
         }
       >
         {PAGE_NUMBER_ALIGNS.map((align) => (
-          <DropdownMenuRadioItem key={align.id} value={align.id} className="gap-3">
+          <DropdownMenuRadioItem key={align.id} value={align.id} className="gap-3" closeOnClick>
             <PositionPreview edge={edge} align={align.id} />
             <span className="flex flex-col">
               {align.label}

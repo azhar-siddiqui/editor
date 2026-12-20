@@ -8,7 +8,7 @@
  * print sheet (needs the `core:webview:allow-print` capability); it returns a promise there.
  */
 
-import { MARGIN_ALIGNMENTS, type PageNumberStyleId } from "./document-presets";
+import { MARGIN_ALIGNMENTS, type Orientation, type PageNumberStyleId } from "./document-presets";
 import type { MarginBands, MarginToken } from "./header-footer";
 import { PAGE_NUMBER_FIELD_SELECTOR } from "./page-layout";
 
@@ -19,9 +19,12 @@ export interface PrintSetup {
   html: string;
   /** Suggested file name for "Save as PDF". */
   title: string;
-  /** Page size and margins in CSS pixels. */
+  /** Page size and margins in CSS pixels: `width` and `height` for the first section. */
   width: number;
   height: number;
+  /** The first section's orientation, and the page size in each orientation. */
+  orientation: Orientation;
+  sizes: Record<Orientation, { width: number; height: number }>;
   marginX: number;
   marginY: number;
   /** Design tab variables: --doc-heading-color, --doc-body-font, … */
@@ -75,7 +78,23 @@ function pageRules(setup: PrintSetup) {
     // counter-set (not counter-reset, which Chrome restarts on the next page) numbers the
     // first page from the start number.
     `@page :first { counter-set: page ${setup.pageNumberStart}; ${marginBoxes(margins.first, style)} }`,
+    // Named pages for sections (Layout › Orientation): each block asks for its section's.
+    ...(["portrait", "landscape"] as const).map(
+      (orientation) =>
+        `@page doc-${orientation} { size: ${setup.sizes[orientation].width}px ${setup.sizes[orientation].height}px; }`,
+    ),
   ].join("\n");
+}
+
+/** Puts each top-level block on its section's named page, so orientation changes print. */
+function assignSectionPages(content: HTMLElement, first: Orientation) {
+  let orientation = first;
+  for (const block of content.children) {
+    if (block.matches('[data-type="section-break"]'))
+      orientation =
+        block.getAttribute("data-orientation") === "portrait" ? "portrait" : "landscape";
+    (block as HTMLElement).style.setProperty("page", `doc-${orientation}`);
+  }
 }
 
 function printRoot() {
@@ -103,6 +122,7 @@ export function preparePrint(setup: PrintSetup) {
   // Page number fields print the number they show on screen, where the pages match.
   for (const [index, field] of content.querySelectorAll(PAGE_NUMBER_FIELD_SELECTOR).entries())
     field.textContent = setup.fieldLabels[index] ?? "";
+  assignSectionPages(content, setup.orientation);
 
   root.replaceChildren(page, content);
   for (const [name, value] of Object.entries(setup.variables)) root.style.setProperty(name, value);
