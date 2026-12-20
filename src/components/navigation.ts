@@ -1,7 +1,7 @@
-import { IconFileText, IconLayoutDashboard, type Icon } from "@tabler/icons-react";
+import { IconFileText, type Icon } from "@tabler/icons-react";
 
 /** App navigation, shared by the sidebar, the top nav, the dock and the command palette. */
-export type PageId = "dashboard" | "editor";
+export type PageId = "editor";
 
 /** A page's route path. Every page lives at `/<id>` (see `src/router.tsx`). */
 export type PagePath = `/${PageId}`;
@@ -21,24 +21,21 @@ export type NavGroup = { label: string; items: NavItem[] };
 
 export const NAV_GROUPS: NavGroup[] = [
   {
-    label: "Store",
-    items: [
-      { id: "dashboard", title: "Dashboard", icon: IconLayoutDashboard },
-      { id: "editor", title: "Editor", icon: IconFileText, fullWindow: true },
-    ],
+    label: "Documents",
+    items: [{ id: "editor", title: "Editor", icon: IconFileText, fullWindow: true }],
   },
 ];
 
 /** Every page in order. Page n (1-based) opens with ⌘n / Ctrl+n. */
 export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((g) => g.items);
 
-export const DEFAULT_PAGE: PageId = "dashboard";
+export const DEFAULT_PAGE: PageId = "editor";
 
 export function pagePath(id: PageId): PagePath {
   return `/${id}`;
 }
 
-/** The nav item a path belongs to (`/orders/123` → Orders), or undefined for unknown paths. */
+/** The nav item a path belongs to (`/editor/123` → Editor), or undefined for unknown paths. */
 export function pageForPath(pathname: string) {
   return NAV_ITEMS.find((item) => {
     const path = pagePath(item.id);

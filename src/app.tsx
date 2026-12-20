@@ -17,7 +17,7 @@ export function App() {
   const { current } = useNavigation();
   useNavigationShortcuts();
   // Remember expanded/collapsed across reloads.
-  const [sidebarOpen, setSidebarOpen] = usePersistedState("pos-sidebar-open", true);
+  const [sidebarOpen, setSidebarOpen] = usePersistedState("editor-sidebar-open", true);
   const fullWindow = current?.fullWindow ?? false;
   const dock = layout.dock && !fullWindow;
 

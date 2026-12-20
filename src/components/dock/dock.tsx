@@ -1,11 +1,10 @@
 import { useEffect, useState } from "react";
 import { cn } from "cn";
 import { format } from "date-fns";
-import { IconLayoutGrid, IconLockOpen } from "@tabler/icons-react";
+import { IconLayoutGrid } from "@tabler/icons-react";
 
 import { NAV_GROUPS, NAV_ITEMS, pageShortcut, type NavItem } from "@/components/navigation";
 import { useNavigation } from "@/hooks/use-navigation";
-import { SHIFT } from "@/components/sidebar/shift-card";
 import { USER, UserMenuItems } from "@/components/sidebar/user-menu";
 import { modKey } from "@/components/title-bar/use-app-window";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -27,14 +26,13 @@ import {
 } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { formatCurrency } from "@/lib/format";
 
 /** Popovers and menus open above the dock with the same gap. */
 const POPUP_OFFSET = 12;
 
 /**
  * Floating navigation dock for the "Dock" layout. Sits over the bottom of the content panel:
- * launcher on the left, pages in the middle, shift status, clock and account on the right.
+ * launcher on the left, pages in the middle, clock and account on the right.
  */
 export function Dock() {
   return (
@@ -52,7 +50,6 @@ export function Dock() {
           ))}
         </div>
         <DockDivider />
-        <ShiftStatus />
         <DockClock />
         <AccountButton />
       </nav>
@@ -156,8 +153,8 @@ function Launcher() {
 
       <PopoverContent side="top" align="start" sideOffset={POPUP_OFFSET} className="w-96 gap-3 p-3">
         <PopoverHeader>
-          <PopoverTitle>Main Register</PopoverTitle>
-          <PopoverDescription>Downtown store</PopoverDescription>
+          <PopoverTitle>Editor</PopoverTitle>
+          <PopoverDescription>Jump to any page</PopoverDescription>
         </PopoverHeader>
         {NAV_GROUPS.map((group) => (
           <div key={group.label} className="grid gap-1.5">
@@ -183,51 +180,6 @@ function Launcher() {
             </div>
           </div>
         ))}
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-/** "Open" pill for the register shift; opens the shift summary. */
-function ShiftStatus() {
-  return (
-    <Popover>
-      <PopoverTrigger
-        render={
-          <Button
-            variant="ghost"
-            aria-label="Register open. Shift details"
-            className="h-11 gap-2 rounded-xl px-3 text-muted-foreground aria-expanded:text-foreground"
-          />
-        }
-      >
-        <span className="relative flex size-2">
-          <span className="absolute inline-flex size-full rounded-full bg-success opacity-60 motion-safe:animate-ping" />
-          <span className="relative inline-flex size-2 rounded-full bg-success" />
-        </span>
-        Open
-      </PopoverTrigger>
-      <PopoverContent side="top" align="end" sideOffset={POPUP_OFFSET} className="w-64 gap-3 p-3">
-        <PopoverHeader>
-          <PopoverTitle>Register open</PopoverTitle>
-          <PopoverDescription>Since {SHIFT.openedAt}</PopoverDescription>
-        </PopoverHeader>
-        <div className="flex items-end justify-between text-xs">
-          <div className="grid gap-0.5">
-            <span className="text-muted-foreground">Cash in drawer</span>
-            <span className="text-sm font-semibold tabular-nums">
-              {formatCurrency(SHIFT.cashInDrawer)}
-            </span>
-          </div>
-          <div className="grid gap-0.5 text-right">
-            <span className="text-muted-foreground">Sales</span>
-            <span className="text-sm font-semibold tabular-nums">{SHIFT.sales}</span>
-          </div>
-        </div>
-        <Button variant="outline" className="w-full">
-          <IconLockOpen data-icon="inline-start" />
-          Close shift
-        </Button>
       </PopoverContent>
     </Popover>
   );

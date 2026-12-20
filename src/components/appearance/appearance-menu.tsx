@@ -71,7 +71,7 @@ export function AppearanceMenu() {
       >
         <PopoverHeader>
           <PopoverTitle>Appearance</PopoverTitle>
-          <PopoverDescription>Customize how POS looks on this device.</PopoverDescription>
+          <PopoverDescription>Customize how Editor looks on this device.</PopoverDescription>
         </PopoverHeader>
 
         <Section label="Mode">

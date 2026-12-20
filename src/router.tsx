@@ -28,28 +28,18 @@ const indexRoute = createRoute({
   },
 });
 
-// The dashboard is its own chunk, so startup parses only the shell first. It pulls in recharts
-// and d3 (~290 KiB minified).
-const dashboardRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/dashboard",
-  component: lazyRouteComponent(
-    () => import("@/features/dashboard/dashboard-page"),
-    "DashboardPage",
-  ),
-});
-
+// Pages are their own chunks, so startup parses only the shell first.
 const editorRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/editor",
   component: lazyRouteComponent(() => import("@/features/editor/editor-page"), "EditorPage"),
 });
 
-const routeTree = rootRoute.addChildren([indexRoute, dashboardRoute, editorRoute]);
+const routeTree = rootRoute.addChildren([indexRoute, editorRoute]);
 
 export const router = createRouter({
   routeTree,
-  // Hash URLs (`#/dashboard`) need no server fallback, so reloads work in the Tauri build too.
+  // Hash URLs (`#/editor`) need no server fallback, so reloads work in the Tauri build too.
   history: createHashHistory(),
   defaultPreload: "intent",
   // A page that throws renders this inside the shell instead of blanking the app.

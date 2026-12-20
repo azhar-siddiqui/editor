@@ -1,8 +1,6 @@
 import { useLayout } from "@/components/appearance/appearance-provider";
 import { NAV_GROUPS, type NavGroup as NavGroupConfig } from "@/components/navigation";
 import { useNavigation } from "@/hooks/use-navigation";
-import { RegisterSwitcher } from "@/components/sidebar/register-switcher";
-import { ShiftCard } from "@/components/sidebar/shift-card";
 import { UserMenu } from "@/components/sidebar/user-menu";
 import {
   Sidebar,
@@ -11,7 +9,6 @@ import {
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
-  SidebarHeader,
   SidebarMenu,
   SidebarMenuBadge,
   SidebarMenuButton,
@@ -30,10 +27,6 @@ export function AppSidebar() {
       collapsible="icon"
       className="top-(--titlebar-height) h-auto border-sidebar-border"
     >
-      <SidebarHeader>
-        <RegisterSwitcher />
-      </SidebarHeader>
-
       <SidebarContent className="gap-1">
         {NAV_GROUPS.map((group) => (
           <NavGroup key={group.label} group={group} />
@@ -41,7 +34,6 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter className="gap-2">
-        <ShiftCard />
         <UserMenu />
       </SidebarFooter>
 

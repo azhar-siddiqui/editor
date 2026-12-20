@@ -1,6 +1,5 @@
 import {
   IconKeyboard,
-  IconLock,
   IconLogout,
   IconSelector,
   IconSettings,
@@ -26,10 +25,10 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 
-// Sample signed-in staff member. Replace with the real session.
-export const USER = { name: "Store Manager", role: "Manager", initials: "SM" };
+// Sample signed-in user. Replace with the real session.
+export const USER = { name: "Local user", role: "This device", initials: "LU" };
 
-/** Sidebar footer: signed-in staff member and account actions. */
+/** Sidebar footer: signed-in user and account actions. */
 export function UserMenu() {
   const { isMobile } = useSidebar();
 
@@ -93,10 +92,6 @@ export function UserMenuItems() {
         <DropdownMenuShortcut>{modKey}/</DropdownMenuShortcut>
       </DropdownMenuItem>
       <DropdownMenuSeparator />
-      <DropdownMenuItem>
-        <IconLock /> Lock register
-        <DropdownMenuShortcut>{modKey}L</DropdownMenuShortcut>
-      </DropdownMenuItem>
       <DropdownMenuItem variant="destructive">
         <IconLogout /> Sign out
       </DropdownMenuItem>

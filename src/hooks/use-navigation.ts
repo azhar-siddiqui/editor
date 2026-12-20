@@ -9,7 +9,7 @@ import {
   type PageId,
 } from "@/components/navigation";
 
-const LAST_PAGE_KEY = "pos-page";
+const LAST_PAGE_KEY = "editor-page";
 
 /** The open page (from the router) and a way to switch pages. */
 export function useNavigation() {

@@ -11,7 +11,7 @@ import "./styles/App.css";
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
-    <ThemeProvider defaultTheme="dark" storageKey="pos-ui-theme">
+    <ThemeProvider defaultTheme="dark" storageKey="editor-ui-theme">
       <AppearanceProvider>
         <TooltipProvider>
           <Toaster>

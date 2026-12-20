@@ -1,4 +1,4 @@
-// Design-system rules for the POS app, run by `vp lint` / `vp check`.
+// Design-system rules for the Editor app, run by `vp lint` / `vp check`.
 // The rules mirror "Design System" in AGENTS.md; keep the two in sync.
 //
 // Escape hatch: when a rule is wrong for one line, disable it on that line and say why:

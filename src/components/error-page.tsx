@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 
 /**
  * Shown inside the shell when a page throws while loading or rendering, so one broken page
- * never takes down the register. The title bar and navigation keep working.
+ * never takes down the whole app. The title bar and navigation keep working.
  */
 export function ErrorPage({ error, reset }: ErrorComponentProps) {
   const router = useRouter();

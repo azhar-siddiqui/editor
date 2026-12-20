@@ -1,4 +1,4 @@
-import { IconLayoutDashboard, IconMapQuestion } from "@tabler/icons-react";
+import { IconFileText, IconMapQuestion } from "@tabler/icons-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -27,9 +27,9 @@ export function NotFoundPage() {
           <EmptyDescription>It may have moved, or the link is wrong.</EmptyDescription>
         </EmptyHeader>
         <EmptyContent>
-          <Button onClick={() => navigate("dashboard")}>
-            <IconLayoutDashboard data-icon="inline-start" />
-            Back to dashboard
+          <Button onClick={() => navigate("editor")}>
+            <IconFileText data-icon="inline-start" />
+            Back to editor
           </Button>
         </EmptyContent>
       </Empty>

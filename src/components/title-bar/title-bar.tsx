@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { cn } from "cn";
 import {
-  IconBuildingStore,
+  IconFileText,
   IconDeviceDesktop,
   IconMinus,
   IconMoon,
@@ -40,7 +40,11 @@ type TitleBarProps = {
   hidden?: boolean;
 };
 
-export function TitleBar({ title = "POS", subtitle = "Main Register", hidden }: TitleBarProps) {
+export function TitleBar({
+  title = "Editor",
+  subtitle = "Untitled document",
+  hidden,
+}: TitleBarProps) {
   const { focused } = useWindowState();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const layout = useLayout();
@@ -78,7 +82,7 @@ export function TitleBar({ title = "POS", subtitle = "Main Register", hidden }: 
           <TrafficLightInset />
           <div data-dim className="flex min-w-0 items-center gap-2 transition-opacity">
             <div className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground shadow-sm">
-              <IconBuildingStore className="size-3.5" stroke={2} />
+              <IconFileText className="size-3.5" stroke={2} />
             </div>
             <span className="truncate text-sm font-semibold tracking-tight">{title}</span>
             {subtitle && (
@@ -102,7 +106,7 @@ export function TitleBar({ title = "POS", subtitle = "Main Register", hidden }: 
             className="w-full justify-start gap-2 font-normal text-muted-foreground"
           >
             <IconSearch className="size-3.5 shrink-0" />
-            <span className="flex-1 truncate text-left">Search products, orders, actions…</span>
+            <span className="flex-1 truncate text-left">Search commands…</span>
             <KbdGroup className="hidden sm:inline-flex">
               <Kbd className="h-4.5">{modKey}</Kbd>
               <Kbd className="h-4.5">K</Kbd>

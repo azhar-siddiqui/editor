@@ -4,7 +4,7 @@
  * index.html re-applies the saved `vars` and `attrs` before first paint, so there is no flash.
  */
 
-export const APPEARANCE_STORAGE_KEY = "pos-appearance";
+export const APPEARANCE_STORAGE_KEY = "editor-appearance";
 
 export const ACCENTS = [
   { id: "indigo", label: "Indigo", hue: 277 },
