@@ -30,11 +30,17 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Slider } from "@/components/ui/slider";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import {
+  onWindowBarMouseDown,
+  TrafficLightInset,
+  WindowActions,
+} from "@/components/title-bar/window-frame";
 import { useRegisterCommands } from "@/hooks/use-command-registry";
 import { formatNumber, formatPercent } from "@/lib/format";
 
@@ -103,7 +109,15 @@ function DocumentEditor({
       onValueChange={(value: RibbonTab) => set({ ribbonTab: value })}
       className="flex h-full min-h-0 flex-col gap-0 contain-inline-size"
     >
-      <header className="flex items-center gap-2 border-b border-border px-3 pt-2">
+      {/* The page has no title bar, so this bar is the window frame: drag it to move the window
+          (mouse only; every control in it is a real button), with the theme, appearance and
+          window buttons on the right. */}
+      {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions */}
+      <header
+        onMouseDown={onWindowBarMouseDown}
+        className="flex items-center gap-2 border-b border-border px-3 pt-2 select-none"
+      >
+        <TrafficLightInset />
         <div className="flex items-center gap-0.5 pb-2">
           <ToolbarButton
             label="Undo"
@@ -149,6 +163,11 @@ function DocumentEditor({
               <ShortcutKeys keys={["Shift", "P"]} />
             </TooltipContent>
           </Tooltip>
+          <Separator
+            orientation="vertical"
+            className="data-vertical:h-5 data-vertical:self-center"
+          />
+          <WindowActions />
         </div>
       </header>
 

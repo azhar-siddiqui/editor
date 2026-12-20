@@ -28,7 +28,7 @@ export function App() {
         layout.frame === "sidebar" && !fullWindow ? "bg-sidebar" : "bg-background",
       )}
     >
-      <TitleBar subtitle={current?.title} />
+      <TitleBar subtitle={current?.title} hidden={fullWindow} />
       {layout.id === "topnav" && !fullWindow && <TopNav />}
       <SidebarProvider
         // Rail layout keeps the sidebar collapsed to icons; others remember the user's choice.

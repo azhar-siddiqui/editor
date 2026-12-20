@@ -10,7 +10,6 @@ import {
   IconSun,
 } from "@tabler/icons-react";
 
-import { AppearanceMenu } from "@/components/appearance/appearance-menu";
 import { useLayout } from "@/components/appearance/appearance-provider";
 import { NAV_ITEMS, pageShortcut } from "@/components/navigation";
 import { usePaletteGroups } from "@/hooks/use-command-registry";
@@ -28,17 +27,21 @@ import {
   Command,
 } from "@/components/ui/command";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
-import { Separator } from "@/components/ui/separator";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { appWindow, isDesktop, modKey, platform, useWindowState } from "./use-app-window";
-import { WindowControls } from "./window-controls";
+import { onWindowBarMouseDown, TrafficLightInset, WindowActions } from "./window-frame";
 
-const INTERACTIVE = "button, a, input, textarea, select, [role='button'], [data-no-drag]";
+type TitleBarProps = {
+  title?: string;
+  subtitle?: string;
+  /**
+   * Leaves the bar out for full-window pages, whose own top bar carries the window frame (see
+   * window-frame.tsx). The ⌘K palette still works.
+   */
+  hidden?: boolean;
+};
 
-type TitleBarProps = { title?: string; subtitle?: string };
-
-export function TitleBar({ title = "POS", subtitle = "Main Register" }: TitleBarProps) {
-  const { maximized, fullscreen, focused } = useWindowState();
+export function TitleBar({ title = "POS", subtitle = "Main Register", hidden }: TitleBarProps) {
+  const { focused } = useWindowState();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const layout = useLayout();
 
@@ -53,22 +56,16 @@ export function TitleBar({ title = "POS", subtitle = "Main Register" }: TitleBar
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  // Drag the window from any empty area of the bar; double-click zooms/maximizes.
-  const onMouseDown = (e: React.MouseEvent) => {
-    if (e.button !== 0 || (e.target as HTMLElement).closest(INTERACTIVE)) return;
-    if (e.detail === 2) appWindow.toggleMaximize();
-    else appWindow.startDragging();
-  };
-
-  const showTrafficLightInset = platform === "macos" && !fullscreen;
   const showControls = platform === "windows" || platform === "linux";
+
+  if (hidden) return <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />;
 
   return (
     <>
       {/* Mouse-only window drag region; every control inside it is a real, focusable button. */}
       {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions */}
       <header
-        onMouseDown={onMouseDown}
+        onMouseDown={onWindowBarMouseDown}
         className={cn(
           "relative z-40 flex h-(--titlebar-height) shrink-0 items-center bg-sidebar select-none",
           layout.titleBarBorder && "border-b border-sidebar-border",
@@ -78,7 +75,7 @@ export function TitleBar({ title = "POS", subtitle = "Main Register" }: TitleBar
       >
         {/* Left: native traffic-light space on macOS, then app identity */}
         <div className="flex min-w-0 flex-1 items-center gap-2.5 pl-3">
-          {showTrafficLightInset && <div className="w-17 shrink-0" />}
+          <TrafficLightInset />
           <div data-dim className="flex min-w-0 items-center gap-2 transition-opacity">
             <div className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground shadow-sm">
               <IconBuildingStore className="size-3.5" stroke={2} />
@@ -113,58 +110,14 @@ export function TitleBar({ title = "POS", subtitle = "Main Register" }: TitleBar
           </Button>
         </div>
 
-        {/* Right: actions + window controls */}
-        <div className="flex h-full flex-1 items-center justify-end">
-          <div
-            data-dim
-            className={cn(
-              "flex items-center gap-0.5 transition-opacity",
-              showControls ? "pr-2" : "pr-3",
-            )}
-          >
-            <ThemeButton />
-            <AppearanceMenu />
-          </div>
-          {showControls && (
-            <>
-              <Separator
-                orientation="vertical"
-                className="mr-1 data-vertical:h-4 data-vertical:self-center"
-              />
-              <WindowControls platform={platform} maximized={maximized} focused={focused} />
-            </>
-          )}
+        {/* Right: theme, appearance and window controls */}
+        <div className={cn("flex h-full flex-1 items-center justify-end", !showControls && "pr-3")}>
+          <WindowActions />
         </div>
       </header>
 
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
     </>
-  );
-}
-
-function ThemeButton() {
-  const { theme, setTheme } = useTheme();
-  const isDark =
-    theme === "dark" ||
-    (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Toggle theme"
-            onClick={() => setTheme(isDark ? "light" : "dark")}
-            className="text-muted-foreground"
-          >
-            {isDark ? <IconSun className="size-4" /> : <IconMoon className="size-4" />}
-          </Button>
-        }
-      />
-      <TooltipContent side="bottom">{isDark ? "Light mode" : "Dark mode"}</TooltipContent>
-    </Tooltip>
   );
 }
 
