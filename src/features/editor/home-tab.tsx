@@ -52,10 +52,16 @@ const STYLE_PREVIEW_CLASS: Record<StyleId, string> = {
   "heading-1": "text-lg font-semibold text-(--doc-heading-color)",
   "heading-2": "text-base font-semibold text-(--doc-heading-color)",
   "heading-3": "text-sm font-semibold text-(--doc-heading-color)",
+  "heading-4": "text-sm font-semibold text-(--doc-heading-color)",
+  "heading-5": "text-xs font-semibold text-(--doc-heading-color)",
+  "heading-6": "text-xs font-semibold tracking-wide text-(--doc-heading-color) uppercase",
   title: "text-lg font-semibold",
   subtitle: "text-base text-muted-foreground",
   "subtle-emphasis": "text-sm text-muted-foreground italic",
+  "intense-emphasis": "text-sm font-semibold text-(--doc-accent-color) italic",
   quote: "text-sm italic",
+  "intense-quote": "text-sm text-(--doc-accent-color) italic",
+  caption: "text-xs text-muted-foreground italic",
 };
 
 export function HomeTab({ editor, snapshot }: { editor: Editor; snapshot: EditorSnapshot }) {

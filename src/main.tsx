@@ -8,6 +8,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { appWindow } from "@/components/title-bar/use-app-window";
 import { router } from "@/router";
 import "./styles/App.css";
+import "./styles/fonts.css";
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>

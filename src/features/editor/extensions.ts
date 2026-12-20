@@ -22,7 +22,12 @@ import { FitTableView } from "./fit-table-view";
 import { PageBreak, PageLayout, PageNumberField, SectionBreak } from "./page-layout";
 
 /** Paragraph variants that aren't headings ("Title", "Quote", …). */
-type BlockStyle = Exclude<StyleId, "normal" | "heading-1" | "heading-2" | "heading-3">;
+type BlockStyle = Exclude<StyleId, "normal" | `heading-${HeadingLevel}`>;
+
+const HEADING_LEVELS = [1, 2, 3, 4, 5, 6] as const;
+type HeadingLevel = (typeof HEADING_LEVELS)[number];
+
+const FONT_WEIGHTS = new Set(["100", "200", "300", "400", "500", "600", "700", "800", "900"]);
 
 const MAX_INDENT = 8;
 
@@ -60,6 +65,11 @@ declare module "@tiptap/core" {
       setBullet: (bullet: BulletId | null) => ReturnType;
       /** Line spacing and space before/after for the selected paragraphs and headings. */
       setBlockSpacing: (spacing: Partial<BlockSpacing>) => ReturnType;
+    };
+    fontWeight: {
+      /** A weight from 100 to 900 (Light, Medium, …); Bold has its own mark. */
+      setFontWeight: (weight: number) => ReturnType;
+      unsetFontWeight: () => ReturnType;
     };
   }
 }
@@ -178,18 +188,24 @@ const DocumentStyles = Extension.create({
         ({ chain }) => {
           switch (style) {
             case "heading-1":
-              return chain().setHeading({ level: 1 }).run();
             case "heading-2":
-              return chain().setHeading({ level: 2 }).run();
             case "heading-3":
-              return chain().setHeading({ level: 3 }).run();
+            case "heading-4":
+            case "heading-5":
+            case "heading-6":
+              return chain()
+                .setHeading({ level: Number(style.slice(-1)) as HeadingLevel })
+                .run();
             case "normal":
               return applyBlockStyle(chain(), null);
             case "no-spacing":
             case "title":
             case "subtitle":
             case "subtle-emphasis":
+            case "intense-emphasis":
             case "quote":
+            case "intense-quote":
+            case "caption":
               return applyBlockStyle(chain(), style satisfies BlockStyle);
           }
         },
@@ -336,6 +352,54 @@ function shiftIndent(
 
 /** Reads which gallery style the cursor's block has. */
 /**
+ * Font weights other than Bold (Light, Medium, Black, …) on the textStyle mark. Written as
+ * data-font-weight with a --font-weight variable (editor.css), not an inline font-weight, so
+ * the Bold mark's own parse rule doesn't take Medium or Semibold text for bold on reload.
+ */
+const FontWeight = Extension.create({
+  name: "fontWeight",
+
+  addGlobalAttributes() {
+    return [
+      {
+        types: ["textStyle"],
+        attributes: {
+          fontWeight: {
+            default: null,
+            parseHTML: (element) => {
+              const own = element.getAttribute("data-font-weight");
+              if (own && FONT_WEIGHTS.has(own)) return Number(own);
+              // Pasted light weights; heavier ones are the Bold mark's.
+              const pasted = element.style.fontWeight;
+              return ["100", "200", "300"].includes(pasted) ? Number(pasted) : null;
+            },
+            renderHTML: (attributes) => {
+              const weight = String(attributes.fontWeight ?? "");
+              return FONT_WEIGHTS.has(weight)
+                ? { "data-font-weight": weight, style: `--font-weight: ${weight}` }
+                : {};
+            },
+          },
+        },
+      },
+    ];
+  },
+
+  addCommands() {
+    return {
+      setFontWeight:
+        (weight) =>
+        ({ chain }) =>
+          chain().setMark("textStyle", { fontWeight: weight }).run(),
+      unsetFontWeight:
+        () =>
+        ({ chain }) =>
+          chain().setMark("textStyle", { fontWeight: null }).removeEmptyTextStyle().run(),
+    };
+  },
+});
+
+/**
  * Text color that also stays readable in the dark theme. Pasted text (Google Docs, web pages)
  * often sets black on every run; the color is kept as is, and also passed as --text-color so
  * editor.css can lighten it on the dark page, like Word's and Docs' dark modes.
@@ -387,7 +451,7 @@ export function getBullet(editor: Editor): BulletId | null {
 }
 
 export function getDocumentStyle(editor: Editor): StyleId {
-  for (const level of [1, 2, 3] as const) {
+  for (const level of HEADING_LEVELS) {
     if (editor.isActive("heading", { level })) return `heading-${level}`;
   }
   const blockStyle = editor.getAttributes("paragraph").blockStyle as BlockStyle | null | undefined;
@@ -397,11 +461,12 @@ export function getDocumentStyle(editor: Editor): StyleId {
 export function createExtensions() {
   return [
     StarterKit.configure({
-      heading: { levels: [1, 2, 3] },
+      heading: { levels: [...HEADING_LEVELS] },
       link: { openOnClick: false, autolink: true, defaultProtocol: "https" },
     }),
     TextStyleKit.configure({ color: false }),
     ThemedColor,
+    FontWeight,
     TextAlign.configure({ types: ["heading", "paragraph"] }),
     Highlight.configure({ multicolor: true }),
     Subscript,

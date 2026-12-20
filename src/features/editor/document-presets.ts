@@ -4,19 +4,314 @@
  * Colors are app tokens so documents follow light and dark themes.
  */
 
+export type FontGroup = "sans" | "serif" | "mono" | "installed";
+
+export const FONT_GROUPS: { id: FontGroup; label: string }[] = [
+  { id: "sans", label: "Sans serif" },
+  { id: "serif", label: "Serif" },
+  { id: "mono", label: "Monospace" },
+  { id: "installed", label: "On this computer" },
+];
+
 export interface FontOption {
   label: string;
+  /** The CSS font stack. Bundled variable fonts start with "<Name> Variable" (fonts.css). */
   value: string;
+  group: FontGroup;
+  /** Weights the font has, from 100 to 900. */
+  weights: readonly number[];
+  /** Whether it has real italics (otherwise the browser slants it). */
+  italic: boolean;
 }
 
+const range = (from: number, to: number) =>
+  [100, 200, 300, 400, 500, 600, 700, 800, 900].filter((w) => w >= from && w <= to);
+
+/**
+ * Fonts for document text. Bundled ones ship with the app (fonts.css) and look the same
+ * everywhere; "installed" ones are common macOS fonts, listed only where present
+ * (use-installed-fonts.ts), with a bundled fallback.
+ */
 export const DOCUMENT_FONTS: FontOption[] = [
-  { label: "Inter", value: "Inter Variable, sans-serif" },
-  { label: "Geist", value: "Geist Variable, sans-serif" },
-  { label: "System UI", value: "system-ui, sans-serif" },
-  { label: "Georgia", value: "Georgia, serif" },
-  { label: "Times New Roman", value: "Times New Roman, serif" },
-  { label: "Monospace", value: "ui-monospace, monospace" },
+  {
+    label: "Inter",
+    value: "Inter Variable, sans-serif",
+    group: "sans",
+    weights: range(100, 900),
+    italic: true,
+  },
+  {
+    label: "Geist",
+    value: "Geist Variable, sans-serif",
+    group: "sans",
+    weights: range(100, 900),
+    italic: true,
+  },
+  {
+    label: "Roboto",
+    value: "Roboto Variable, sans-serif",
+    group: "sans",
+    weights: range(100, 900),
+    italic: true,
+  },
+  {
+    label: "Open Sans",
+    value: "Open Sans Variable, sans-serif",
+    group: "sans",
+    weights: range(300, 800),
+    italic: true,
+  },
+  {
+    label: "Lato",
+    value: "Lato, sans-serif",
+    group: "sans",
+    weights: [100, 300, 400, 700, 900],
+    italic: true,
+  },
+  {
+    label: "Montserrat",
+    value: "Montserrat Variable, sans-serif",
+    group: "sans",
+    weights: range(100, 900),
+    italic: true,
+  },
+  {
+    label: "Poppins",
+    value: "Poppins, sans-serif",
+    group: "sans",
+    weights: range(100, 900),
+    italic: true,
+  },
+  {
+    label: "Nunito",
+    value: "Nunito Variable, sans-serif",
+    group: "sans",
+    weights: range(200, 900),
+    italic: true,
+  },
+  {
+    label: "Raleway",
+    value: "Raleway Variable, sans-serif",
+    group: "sans",
+    weights: range(100, 900),
+    italic: true,
+  },
+  {
+    label: "Work Sans",
+    value: "Work Sans Variable, sans-serif",
+    group: "sans",
+    weights: range(100, 900),
+    italic: true,
+  },
+  {
+    label: "System UI",
+    value: "system-ui, sans-serif",
+    group: "sans",
+    weights: [400, 700],
+    italic: true,
+  },
+  { label: "Georgia", value: "Georgia, serif", group: "serif", weights: [400, 700], italic: true },
+  {
+    label: "Times New Roman",
+    value: "Times New Roman, serif",
+    group: "serif",
+    weights: [400, 700],
+    italic: true,
+  },
+  {
+    label: "Merriweather",
+    value: "Merriweather Variable, serif",
+    group: "serif",
+    weights: range(300, 900),
+    italic: true,
+  },
+  {
+    label: "Lora",
+    value: "Lora Variable, serif",
+    group: "serif",
+    weights: range(400, 700),
+    italic: true,
+  },
+  {
+    label: "Playfair Display",
+    value: "Playfair Display Variable, serif",
+    group: "serif",
+    weights: range(400, 900),
+    italic: true,
+  },
+  {
+    label: "Source Serif 4",
+    value: "Source Serif 4 Variable, serif",
+    group: "serif",
+    weights: range(200, 900),
+    italic: true,
+  },
+  {
+    label: "EB Garamond",
+    value: "EB Garamond Variable, serif",
+    group: "serif",
+    weights: range(400, 800),
+    italic: true,
+  },
+  {
+    label: "Monospace",
+    value: "ui-monospace, monospace",
+    group: "mono",
+    weights: [400, 700],
+    italic: true,
+  },
+  {
+    label: "Fira Code",
+    value: "Fira Code Variable, monospace",
+    group: "mono",
+    weights: range(300, 700),
+    italic: false,
+  },
+  {
+    label: "JetBrains Mono",
+    value: "JetBrains Mono Variable, monospace",
+    group: "mono",
+    weights: range(100, 800),
+    italic: true,
+  },
+  {
+    label: "Source Code Pro",
+    value: "Source Code Pro Variable, monospace",
+    group: "mono",
+    weights: range(200, 900),
+    italic: true,
+  },
+  {
+    label: "Helvetica Neue",
+    value: "Helvetica Neue, Inter Variable, sans-serif",
+    group: "installed",
+    weights: [100, 200, 300, 400, 500, 700],
+    italic: true,
+  },
+  {
+    label: "Avenir Next",
+    value: "Avenir Next, Inter Variable, sans-serif",
+    group: "installed",
+    weights: [200, 400, 500, 600, 700, 800],
+    italic: true,
+  },
+  {
+    label: "Futura",
+    value: "Futura, Inter Variable, sans-serif",
+    group: "installed",
+    weights: [500, 700],
+    italic: true,
+  },
+  {
+    label: "Gill Sans",
+    value: "Gill Sans, Inter Variable, sans-serif",
+    group: "installed",
+    weights: [300, 400, 600, 700],
+    italic: true,
+  },
+  {
+    label: "Optima",
+    value: "Optima, Inter Variable, sans-serif",
+    group: "installed",
+    weights: [400, 700, 800],
+    italic: true,
+  },
+  {
+    label: "Arial",
+    value: "Arial, Inter Variable, sans-serif",
+    group: "installed",
+    weights: [400, 700],
+    italic: true,
+  },
+  {
+    label: "Verdana",
+    value: "Verdana, Inter Variable, sans-serif",
+    group: "installed",
+    weights: [400, 700],
+    italic: true,
+  },
+  {
+    label: "Trebuchet MS",
+    value: "Trebuchet MS, Inter Variable, sans-serif",
+    group: "installed",
+    weights: [400, 700],
+    italic: true,
+  },
+  {
+    label: "Palatino",
+    value: "Palatino, Georgia, serif",
+    group: "installed",
+    weights: [400, 700],
+    italic: true,
+  },
+  {
+    label: "Baskerville",
+    value: "Baskerville, Georgia, serif",
+    group: "installed",
+    weights: [400, 600, 700],
+    italic: true,
+  },
+  {
+    label: "Didot",
+    value: "Didot, Georgia, serif",
+    group: "installed",
+    weights: [400, 700],
+    italic: true,
+  },
+  {
+    label: "Hoefler Text",
+    value: "Hoefler Text, Georgia, serif",
+    group: "installed",
+    weights: [400, 700, 900],
+    italic: true,
+  },
+  {
+    label: "American Typewriter",
+    value: "American Typewriter, Courier New, monospace",
+    group: "installed",
+    weights: [300, 400, 600, 700],
+    italic: false,
+  },
+  {
+    label: "Courier New",
+    value: "Courier New, ui-monospace, monospace",
+    group: "installed",
+    weights: [400, 700],
+    italic: true,
+  },
+  {
+    label: "Menlo",
+    value: "Menlo, ui-monospace, monospace",
+    group: "installed",
+    weights: [400, 700],
+    italic: true,
+  },
 ];
+
+/** Names for font weights, as Word and font menus show them. */
+export const FONT_WEIGHT_NAMES: Record<number, string> = {
+  100: "Thin",
+  200: "Extra Light",
+  300: "Light",
+  400: "Regular",
+  500: "Medium",
+  600: "Semibold",
+  700: "Bold",
+  800: "Extra Bold",
+  900: "Black",
+};
+
+/** The font option for a CSS font stack, matched by its first family. */
+export function findFont(stack: string | null | undefined): FontOption | undefined {
+  if (!stack) return undefined;
+  const first = (s: string) =>
+    s
+      .split(",")[0]
+      ?.trim()
+      .replace(/^["']|["']$/g, "")
+      .toLowerCase();
+  return DOCUMENT_FONTS.find((font) => first(font.value) === first(stack));
+}
 
 export const FONT_SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48, 72];
 
@@ -61,10 +356,16 @@ export type StyleId =
   | "heading-1"
   | "heading-2"
   | "heading-3"
+  | "heading-4"
+  | "heading-5"
+  | "heading-6"
   | "title"
   | "subtitle"
   | "subtle-emphasis"
-  | "quote";
+  | "intense-emphasis"
+  | "quote"
+  | "intense-quote"
+  | "caption";
 
 export interface StyleOption {
   id: StyleId;
@@ -77,10 +378,16 @@ export const PARAGRAPH_STYLES: StyleOption[] = [
   { id: "heading-1", label: "Heading 1" },
   { id: "heading-2", label: "Heading 2" },
   { id: "heading-3", label: "Heading 3" },
+  { id: "heading-4", label: "Heading 4" },
+  { id: "heading-5", label: "Heading 5" },
+  { id: "heading-6", label: "Heading 6" },
   { id: "title", label: "Title" },
   { id: "subtitle", label: "Subtitle" },
   { id: "subtle-emphasis", label: "Subtle Emphasis" },
+  { id: "intense-emphasis", label: "Intense Emphasis" },
   { id: "quote", label: "Quote" },
+  { id: "intense-quote", label: "Intense Quote" },
+  { id: "caption", label: "Caption" },
 ];
 
 /** Numbering schemes for numbered lists, from the numbering library next to the list button. */

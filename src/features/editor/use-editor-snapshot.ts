@@ -56,6 +56,7 @@ function takeSnapshot(editor: Editor) {
     color: (textStyle.color as string | undefined) ?? null,
     fontFamily: (textStyle.fontFamily as string | undefined) ?? null,
     fontSize: (textStyle.fontSize as string | undefined) ?? null,
+    fontWeight: (textStyle.fontWeight as number | undefined) ?? null,
     ...getBlockSpacing(editor),
     bulletList: editor.isActive("bulletList"),
     bullet: getBullet(editor),

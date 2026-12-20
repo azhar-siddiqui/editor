@@ -276,6 +276,42 @@ describe("word round trip", () => {
     expect(xml(/^word\/settings\.xml$/)).toContain("evenAndOddHeaders");
   });
 
+  it("keeps font weights apart from bold, through HTML and Word", async () => {
+    const e = make("<p>light medium semi</p>");
+    e.commands.setTextSelection({ from: 1, to: 6 });
+    e.commands.setFontWeight(300);
+    e.commands.setTextSelection({ from: 7, to: 13 });
+    e.commands.setFontWeight(500);
+    e.commands.setTextSelection({ from: 14, to: 18 });
+    e.commands.setFontWeight(600);
+    const html = e.getHTML();
+    expect(html).toContain('data-font-weight="300"');
+    // Reloading keeps Medium as a weight, not the Bold mark.
+    const back = make(html);
+    expect(back.getHTML()).toContain('data-font-weight="500"');
+    expect(back.getHTML()).not.toContain("<strong>");
+    const xml = await documentXml(e);
+    expect(xml).toContain('w:ascii="Inter Light"');
+    expect(xml).toContain('w:ascii="Inter Medium"');
+    expect(xml).toMatch(/<w:b\/>[\s\S]*semi/);
+  });
+
+  it("round-trips Heading 4–6 and the new paragraph styles", async () => {
+    const e = make(
+      "<h4>Four</h4><h6>Six</h6>" +
+        '<p data-style="intense-quote">IQ</p><p data-style="caption">Cap</p>' +
+        '<p data-style="intense-emphasis">IE</p>',
+    );
+    e.commands.setTextSelection(2);
+    expect(getDocumentStyle(e)).toBe("heading-4");
+    const { html } = await roundTrip(e);
+    expect(html).toMatch(/<h4[^>]*>Four/);
+    expect(html).toMatch(/<h6[^>]*>Six/);
+    expect(html).toMatch(/data-style="intense-quote"[^>]*>IQ/);
+    expect(html).toMatch(/data-style="caption"[^>]*>Cap/);
+    expect(html).toMatch(/data-style="intense-emphasis"[^>]*>IE/);
+  });
+
   it("exports the page, text and accent colors", async () => {
     const blob = await exportDocx({
       ...SETUP,

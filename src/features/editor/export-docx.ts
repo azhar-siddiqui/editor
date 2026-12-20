@@ -31,6 +31,7 @@ import {
 
 import {
   BULLET_FORMATS,
+  FONT_WEIGHT_NAMES,
   MARGIN_ALIGNMENTS,
   NUMBERING_FORMATS,
   type BulletId,
@@ -167,8 +168,20 @@ const STYLE_IDS = {
   title: "Title",
   subtitle: "Subtitle",
   "subtle-emphasis": "SubtleEmphasis",
+  "intense-emphasis": "IntenseEmphasis",
   quote: "Quote",
+  "intense-quote": "IntenseQuote",
+  caption: "Caption",
 } as const;
+
+const HEADING_LEVELS: Record<number, (typeof HeadingLevel)[keyof typeof HeadingLevel]> = {
+  1: HeadingLevel.HEADING_1,
+  2: HeadingLevel.HEADING_2,
+  3: HeadingLevel.HEADING_3,
+  4: HeadingLevel.HEADING_4,
+  5: HeadingLevel.HEADING_5,
+  6: HeadingLevel.HEADING_6,
+};
 
 /** "Inter Variable, sans-serif" → "Inter": the name Word looks up. */
 function fontName(stack: string) {
@@ -351,8 +364,13 @@ async function collectImages(node: JSONContent, images: Map<string, ImageInfo | 
 
 type Mark = NonNullable<JSONContent["marks"]>[number];
 
-function runOptions(marks: Mark[] | undefined, base: Partial<IRunOptions> = {}) {
+/**
+ * Run formatting for a text node's marks. `bodyFont` is the font a run without its own family
+ * has, used to name a weight Word knows ("Roboto Light").
+ */
+function runOptions(marks: Mark[] | undefined, base: Partial<IRunOptions> = {}, bodyFont = "") {
   const options: { -readonly [K in keyof IRunOptions]?: IRunOptions[K] } = { ...base };
+  let weight: number | null = null;
   for (const mark of marks ?? []) {
     const attrs = mark.attrs ?? {};
     switch (mark.type) {
@@ -393,11 +411,20 @@ function runOptions(marks: Mark[] | undefined, base: Partial<IRunOptions> = {}) 
         if (attrs.fontFamily) options.font = fontName(attrs.fontFamily as string);
         const size = Number.parseFloat((attrs.fontSize as string | null) ?? "");
         if (size) options.size = halfPoints(size);
+        if (typeof attrs.fontWeight === "number") weight = attrs.fontWeight;
         break;
       }
       default:
         break;
     }
+  }
+  // Word has only bold or not: Semibold and heavier are bold; Light, Medium and the like are
+  // their own font families in Word ("Roboto Light", "Roboto Medium").
+  if (weight !== null && weight >= 600) options.bold = true;
+  else if (weight !== null && weight !== 400) {
+    const family = typeof options.font === "string" ? options.font : bodyFont;
+    const name = FONT_WEIGHT_NAMES[weight];
+    if (family && name) options.font = `${family} ${name.replace(" ", "")}`;
   }
   return options as IRunOptions;
 }
@@ -419,6 +446,8 @@ interface Context {
   bullet: BulletId;
   /** Run formatting every text run starts from, e.g. bold in table header cells. */
   runBase?: Partial<IRunOptions>;
+  /** The document's body font, as Word names it. */
+  bodyFont: string;
 }
 
 /** The text runs of a paragraph or heading, with links and images. */
@@ -426,7 +455,10 @@ function inlineChildren(node: JSONContent, ctx: Context) {
   const children: ParagraphChild[] = [];
   for (const child of node.content ?? []) {
     if (child.type === "text") {
-      const run = new TextRun({ ...runOptions(child.marks, ctx.runBase), text: child.text ?? "" });
+      const run = new TextRun({
+        ...runOptions(child.marks, ctx.runBase, ctx.bodyFont),
+        text: child.text ?? "",
+      });
       const link = child.marks?.find((m) => m.type === "link");
       children.push(
         link
@@ -437,7 +469,9 @@ function inlineChildren(node: JSONContent, ctx: Context) {
       children.push(new TextRun({ break: 1 }));
     } else if (child.type === "pageNumber") {
       const format = (child.attrs?.format as PageNumberFormatId | undefined) ?? "plain";
-      children.push(...tokenRuns(pageNumberTokens(format), runOptions(child.marks, ctx.runBase)));
+      children.push(
+        ...tokenRuns(pageNumberTokens(format), runOptions(child.marks, ctx.runBase, ctx.bodyFont)),
+      );
     } else if (child.type === "image") {
       const image = imageRun(child, ctx);
       if (image) children.push(image);
@@ -536,12 +570,7 @@ function convertBlock(
     }
     case "heading": {
       const level = node.attrs?.level as number;
-      const heading =
-        level === 1
-          ? HeadingLevel.HEADING_1
-          : level === 2
-            ? HeadingLevel.HEADING_2
-            : HeadingLevel.HEADING_3;
+      const heading = HEADING_LEVELS[level] ?? HeadingLevel.HEADING_1;
       return [
         new Paragraph({
           heading,
@@ -802,6 +831,7 @@ export async function exportDocx(setup: DocxSetup): Promise<Blob> {
     (landscape ? portrait.height : portrait.width) - setup.marginLeft - setup.marginRight;
 
   const ctx: Context = {
+    bodyFont: fontName(setup.bodyFont),
     images,
     contentWidth: widthOf(groups[0]!.landscape),
     listInstance: 0,
@@ -818,6 +848,7 @@ export async function exportDocx(setup: DocxSetup): Promise<Blob> {
 
   const headingColor = hexColor(setup.headingColor);
   const muted = hexColor("var(--muted-foreground)");
+  const accent = hexColor(setup.accentColor ?? "var(--primary)");
   const headingFont = fontName(setup.headingFont);
   const after = twips(setup.paragraphSpacingEm * BODY_SIZE_PX);
   const listLevels = (level: (level: number) => NumberLevel, hanging = 18, start = 1) =>
@@ -867,6 +898,24 @@ export async function exportDocx(setup: DocxSetup): Promise<Blob> {
           run: { font: headingFont, size: halfPoints(19), bold: true, color: headingColor },
           paragraph: { spacing: { before: twips(16), after } },
         },
+        heading4: {
+          run: { font: headingFont, size: halfPoints(17), bold: true, color: headingColor },
+          paragraph: { spacing: { before: twips(16), after } },
+        },
+        heading5: {
+          run: { font: headingFont, size: halfPoints(16), bold: true, color: headingColor },
+          paragraph: { spacing: { before: twips(12), after } },
+        },
+        heading6: {
+          run: {
+            font: headingFont,
+            size: halfPoints(14),
+            bold: true,
+            allCaps: true,
+            color: headingColor,
+          },
+          paragraph: { spacing: { before: twips(12), after } },
+        },
         hyperlink: {
           run: { color: hexColor(setup.accentColor ?? "var(--primary)"), underline: {} },
         },
@@ -899,6 +948,12 @@ export async function exportDocx(setup: DocxSetup): Promise<Blob> {
           run: { italics: true, color: muted },
         },
         {
+          id: "IntenseEmphasis",
+          name: "Intense Emphasis",
+          basedOn: "Normal",
+          run: { italics: true, bold: true, color: accent },
+        },
+        {
           id: "Quote",
           name: "Quote",
           basedOn: "Normal",
@@ -907,6 +962,27 @@ export async function exportDocx(setup: DocxSetup): Promise<Blob> {
             alignment: AlignmentType.CENTER,
             indent: { left: twips(32), right: twips(32) },
           },
+        },
+        {
+          id: "IntenseQuote",
+          name: "Intense Quote",
+          basedOn: "Normal",
+          run: { italics: true, color: accent },
+          paragraph: {
+            alignment: AlignmentType.CENTER,
+            indent: { left: twips(48), right: twips(48) },
+            border: {
+              top: { style: BorderStyle.SINGLE, size: 4, color: accent, space: 8 },
+              bottom: { style: BorderStyle.SINGLE, size: 4, color: accent, space: 8 },
+            },
+          },
+        },
+        {
+          id: "Caption",
+          name: "Caption",
+          basedOn: "Normal",
+          next: "Normal",
+          run: { italics: true, size: halfPoints(12), color: muted },
         },
       ],
     },

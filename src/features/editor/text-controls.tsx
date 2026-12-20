@@ -22,7 +22,10 @@ import {
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -30,18 +33,27 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "cn";
 
 import {
-  DOCUMENT_FONTS,
+  DOCUMENT_THEMES,
+  FONT_GROUPS,
   FONT_SIZES,
+  FONT_WEIGHT_NAMES,
+  findFont,
   HIGHLIGHT_COLORS,
   LINE_HEIGHTS,
   TEXT_COLORS,
   type ColorOption,
+  type StyleId,
 } from "./document-presets";
+import { useDocumentSettings } from "./use-document-settings";
+import type { EditorSnapshot } from "./use-editor-snapshot";
+import { useInstalledFonts } from "./use-installed-fonts";
 
 const DEFAULT = "default";
 
-const FONT_ITEMS = [{ label: "Default font", value: DEFAULT }, ...DOCUMENT_FONTS];
-
+/**
+ * Font picker, grouped like Word's: bundled sans, serif and mono fonts, then the macOS fonts
+ * installed here. A font a document uses that isn't listed (pasted text) still shows.
+ */
 export function FontFamilySelect({
   editor,
   value,
@@ -51,9 +63,14 @@ export function FontFamilySelect({
   value: string | null;
   className?: string;
 }) {
+  const fonts = useInstalledFonts();
+  const known = !value || fonts.some((font) => font.value === value);
+  const extra = known ? [] : [{ label: value.split(",")[0]?.trim() ?? value, value }];
+  const items = [{ label: "Default font", value: DEFAULT }, ...fonts, ...extra];
+
   return (
     <Select
-      items={FONT_ITEMS}
+      items={items}
       value={value ?? DEFAULT}
       onValueChange={(next) => {
         const chain = editor.chain().focus();
@@ -65,13 +82,118 @@ export function FontFamilySelect({
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {FONT_ITEMS.map((font) => (
+        <SelectItem value={DEFAULT}>Default font</SelectItem>
+        {extra.map((font) => (
           <SelectItem key={font.value} value={font.value}>
-            <span style={font.value === DEFAULT ? undefined : { fontFamily: font.value }}>
-              {font.label}
-            </span>
+            <span style={{ fontFamily: font.value }}>{font.label}</span>
           </SelectItem>
         ))}
+        {FONT_GROUPS.map((group) => {
+          const inGroup = fonts.filter((font) => font.group === group.id);
+          if (inGroup.length === 0) return null;
+          return (
+            <SelectGroup key={group.id}>
+              <SelectSeparator />
+              <SelectLabel>{group.label}</SelectLabel>
+              {inGroup.map((font) => (
+                <SelectItem key={font.value} value={font.value}>
+                  <span style={{ fontFamily: font.value }}>{font.label}</span>
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          );
+        })}
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** Weight the text has without a Style choice: headings and titles are semibold. */
+function defaultWeight(style: StyleId) {
+  return style.startsWith("heading-") || style === "title" ? 600 : 400;
+}
+
+/** "Bold Italic", "Light", "Italic": a face's name, as font menus show it. */
+export function faceName(weight: number, italic: boolean) {
+  const name = FONT_WEIGHT_NAMES[weight] ?? String(weight);
+  if (!italic) return name;
+  return weight === 400 ? "Italic" : `${name} Italic`;
+}
+
+const faceValue = (weight: number, italic: boolean) => `${weight}${italic ? "-italic" : ""}`;
+
+/**
+ * Font style (Light, Regular, Medium, Bold, Black, and their italics): only the faces the
+ * current font has. Bold and Italic use their marks, so ⌘B and ⌘I stay in step; other weights
+ * use the fontWeight attribute.
+ */
+export function FontStyleSelect({
+  editor,
+  snapshot,
+  className,
+}: {
+  editor: Editor;
+  snapshot: Pick<EditorSnapshot, "fontFamily" | "fontWeight" | "bold" | "italic" | "style">;
+  className?: string;
+}) {
+  const themeId = useDocumentSettings((s) => s.themeId);
+  const theme = DOCUMENT_THEMES.find((t) => t.id === themeId) ?? DOCUMENT_THEMES[0];
+  const base = defaultWeight(snapshot.style);
+  const themeFont = base === 600 ? theme?.headingFont : theme?.bodyFont;
+  const font = findFont(snapshot.fontFamily ?? themeFont);
+  const weights = font?.weights ?? [400, 700];
+  const italics = font?.italic ?? true;
+
+  const weight = snapshot.bold && base < 700 ? 700 : (snapshot.fontWeight ?? base);
+  const allWeights = [...new Set([...weights, weight])].sort((a, b) => a - b);
+  const items = allWeights.flatMap((w) =>
+    [false, ...(italics || snapshot.italic ? [true] : [])].map((italic) => ({
+      label: faceName(w, italic),
+      value: faceValue(w, italic),
+    })),
+  );
+
+  const apply = (next: string) => {
+    const nextWeight = Number.parseInt(next, 10);
+    const italic = next.endsWith("-italic");
+    let chain = editor.chain().focus();
+    if (nextWeight === 700 && base < 700) chain = chain.setBold().unsetFontWeight();
+    else {
+      chain = chain.unsetBold();
+      chain = nextWeight === base ? chain.unsetFontWeight() : chain.setFontWeight(nextWeight);
+    }
+    chain = italic ? chain.setItalic() : chain.unsetItalic();
+    chain.run();
+  };
+
+  return (
+    <Select
+      items={items}
+      value={faceValue(weight, snapshot.italic)}
+      onValueChange={(next: string | null) => {
+        if (next) apply(next);
+      }}
+    >
+      <SelectTrigger aria-label="Font style" size="sm" className={cn("w-32", className)}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {items.map((item) => {
+          const italic = item.value.endsWith("-italic");
+          return (
+            <SelectItem key={item.value} value={item.value}>
+              <span
+                style={{
+                  fontFamily: font?.value,
+                  fontWeight: Number.parseInt(item.value, 10),
+                  fontStyle: italic ? "italic" : undefined,
+                }}
+              >
+                {item.label}
+              </span>
+            </SelectItem>
+          );
+        })}
       </SelectContent>
     </Select>
   );

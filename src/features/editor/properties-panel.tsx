@@ -25,7 +25,12 @@ import { useNow } from "@/hooks/use-now";
 import { formatNumber } from "@/lib/format";
 
 import { PARAGRAPH_STYLES, type StyleId } from "./document-presets";
-import { FontFamilySelect, FontSizeInput, LineHeightSelect } from "./text-controls";
+import {
+  FontFamilySelect,
+  FontSizeInput,
+  FontStyleSelect,
+  LineHeightSelect,
+} from "./text-controls";
 import { DocumentProperties } from "./document-properties";
 import { PanelSection, Stat } from "./panel-section";
 import type { PageOrientation } from "./use-page-orientation";
@@ -120,6 +125,10 @@ function SelectionProperties({
         <Field>
           <FieldLabel>Font</FieldLabel>
           <FontFamilySelect editor={editor} value={snapshot.fontFamily} className="h-8 w-full" />
+        </Field>
+        <Field>
+          <FieldLabel>Font style</FieldLabel>
+          <FontStyleSelect editor={editor} snapshot={snapshot} className="h-8 w-full" />
         </Field>
         <Field>
           <FieldLabel>Size in px</FieldLabel>

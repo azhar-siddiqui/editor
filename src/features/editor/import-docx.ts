@@ -9,11 +9,13 @@ const STYLE_MAP = [
   "p[style-name='Title'] => p.title:fresh",
   "p[style-name='Subtitle'] => p.subtitle:fresh",
   "p[style-name='Quote'] => p.quote:fresh",
-  "p[style-name='Intense Quote'] => p.quote:fresh",
+  "p[style-name='Intense Quote'] => p.intense-quote:fresh",
+  "p[style-name='Caption'] => p.caption:fresh",
+  "p[style-name='Intense Emphasis'] => p.intense-emphasis:fresh",
   "p[style-name='No Spacing'] => p.no-spacing:fresh",
-  "p[style-name='Heading 4'] => h3:fresh",
-  "p[style-name='Heading 5'] => h3:fresh",
-  "p[style-name='Heading 6'] => h3:fresh",
+  "p[style-name='Heading 4'] => h4:fresh",
+  "p[style-name='Heading 5'] => h5:fresh",
+  "p[style-name='Heading 6'] => h6:fresh",
   "p[style-name='Subtle Emphasis'] => p.subtle-emphasis:fresh",
   "r[style-name='Subtle Emphasis'] => em",
   // Links are already links; the run style only colors them, so drop it without a warning.
@@ -23,7 +25,16 @@ const STYLE_MAP = [
   "strike => s",
 ];
 
-const BLOCK_STYLES = ["title", "subtitle", "quote", "no-spacing", "subtle-emphasis"];
+const BLOCK_STYLES = [
+  "title",
+  "subtitle",
+  "quote",
+  "intense-quote",
+  "caption",
+  "no-spacing",
+  "subtle-emphasis",
+  "intense-emphasis",
+];
 
 export interface ImportedDocument {
   html: string;

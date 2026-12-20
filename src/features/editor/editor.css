@@ -36,7 +36,7 @@
   margin-inline: var(--section-inset);
 }
 
-.doc-content :where(h1, h2, h3) {
+.doc-content :where(h1, h2, h3, h4, h5, h6) {
   font-family: var(--doc-heading-font);
   color: var(--doc-heading-color);
   font-weight: 600;
@@ -57,6 +57,23 @@
 .doc-content h3 {
   font-size: 1.2rem;
   margin-top: 1em;
+}
+
+.doc-content h4 {
+  font-size: 1.05rem;
+  margin-top: 1em;
+}
+
+.doc-content h5 {
+  font-size: 1rem;
+  margin-top: 0.75em;
+}
+
+.doc-content h6 {
+  font-size: 0.875rem;
+  margin-top: 0.75em;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .doc-content > :first-child {
@@ -101,6 +118,33 @@
   text-align: center;
   padding-inline: 2rem;
   color: var(--muted-foreground);
+}
+
+.doc-content p[data-style="intense-emphasis"] {
+  font-style: italic;
+  font-weight: 600;
+  color: var(--doc-accent-color, var(--primary));
+}
+
+/* Word's Intense Quote: accent rules above and below, accent italic text. */
+.doc-content p[data-style="intense-quote"] {
+  font-style: italic;
+  text-align: center;
+  margin-inline: 3rem;
+  padding-block: 0.75rem;
+  border-block: 1px solid var(--doc-accent-color, var(--primary));
+  color: var(--doc-accent-color, var(--primary));
+}
+
+.doc-content p[data-style="caption"] {
+  font-size: 0.8rem;
+  font-style: italic;
+  color: var(--muted-foreground);
+}
+
+/* Font weights from the Style picker (Light, Medium, Black, …), set on text runs. */
+.doc-content [data-font-weight] {
+  font-weight: var(--font-weight);
 }
 
 /* Indent levels from the Increase indent button. */
@@ -592,7 +636,7 @@
   }
 
   /* Keep headings with what follows, and don't split small blocks across pages. */
-  .doc-content :where(h1, h2, h3, p[data-style="title"], p[data-style="subtitle"]) {
+  .doc-content :where(h1, h2, h3, h4, h5, h6, p[data-style="title"], p[data-style="subtitle"]) {
     break-after: avoid;
   }
 
