@@ -84,3 +84,28 @@ jobs:
             ${{ matrix.bundle-dir }}/dmg/*.dmg
             ${{ matrix.bundle-dir }}/nsis/*.exe
             ${{ matrix.bundle-dir }}/msi/*.msi
+
+  # A version tag (v0.1.0) publishes the installers as a GitHub Release, which gives a
+  # permanent public download link. Manual runs only keep them as run artifacts.
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          path: installers
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: Editor ${{ github.ref_name }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            installers/dmg/*.dmg
+            installers/nsis/*.exe
+            installers/msi/*.msi
