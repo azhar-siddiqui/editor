@@ -29,7 +29,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "cn";
 
@@ -262,23 +261,19 @@ export function FontSizeInput({
           >
             <IconChevronDown />
           </DropdownMenuTrigger>
-          <DropdownMenuContent anchor={groupRef} className="min-w-(--anchor-width) p-0">
-            <ScrollArea className="h-72">
-              <div className="p-1">
-                <DropdownMenuItem onClick={() => editor.chain().focus().unsetFontSize().run()}>
-                  Auto
-                </DropdownMenuItem>
-                {FONT_SIZES.map((size) => (
-                  <DropdownMenuItem
-                    key={size}
-                    className="tabular-nums"
-                    onClick={() => editor.chain().focus().setFontSize(`${size}px`).run()}
-                  >
-                    {size}
-                  </DropdownMenuItem>
-                ))}
-              </div>
-            </ScrollArea>
+          <DropdownMenuContent anchor={groupRef} className="max-h-72 min-w-(--anchor-width)">
+            <DropdownMenuItem onClick={() => editor.chain().focus().unsetFontSize().run()}>
+              Auto
+            </DropdownMenuItem>
+            {FONT_SIZES.map((size) => (
+              <DropdownMenuItem
+                key={size}
+                className="tabular-nums"
+                onClick={() => editor.chain().focus().setFontSize(`${size}px`).run()}
+              >
+                {size}
+              </DropdownMenuItem>
+            ))}
           </DropdownMenuContent>
         </DropdownMenu>
       </InputGroupAddon>

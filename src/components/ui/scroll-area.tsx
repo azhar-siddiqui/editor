@@ -1,33 +1,78 @@
 import { ScrollArea as ScrollAreaPrimitive } from "@base-ui/react/scroll-area";
+import { IconChevronDown, IconChevronUp } from "@tabler/icons-react";
 import { cn } from "cn";
 
 function ScrollArea({
   className,
   children,
   viewportRef,
+  viewportClassName,
+  scrollArrows = false,
   ...props
 }: ScrollAreaPrimitive.Root.Props & {
   /** The scrolling element, e.g. for virtualized lists. */
   viewportRef?: React.Ref<HTMLDivElement>;
+  className?: string;
+  viewportClassName?: string;
+  /**
+   * Shows a chevron at the top or bottom edge while there is more to scroll that way, for
+   * lists in menus and popovers. Off for pages, where the scrollbar is enough.
+   */
+  scrollArrows?: boolean;
 }) {
   return (
     <ScrollAreaPrimitive.Root
       data-slot="scroll-area"
-      className={cn("relative", className)}
+      className={cn("group/scroll-area relative", className)}
       {...props}
     >
       <ScrollAreaPrimitive.Viewport
         ref={viewportRef}
         data-slot="scroll-area-viewport"
-        className="size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1"
+        className={cn(
+          "size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1",
+          viewportClassName,
+        )}
       >
         {children}
       </ScrollAreaPrimitive.Viewport>
+      {scrollArrows && <ScrollArrows />}
       <ScrollBar />
       {/* Only renders when content overflows sideways (e.g. wide data tables). */}
       <ScrollBar orientation="horizontal" />
       <ScrollAreaPrimitive.Corner />
     </ScrollAreaPrimitive.Root>
+  );
+}
+
+const SCROLL_ARROW_CLASS =
+  "pointer-events-none absolute inset-x-0 z-10 flex h-5 justify-center from-popover to-transparent text-muted-foreground opacity-0 transition-opacity duration-150 [&_svg]:size-3.5";
+
+/** Chevrons that fade in at an edge with more content beyond it (data-overflow-y-*). */
+function ScrollArrows() {
+  return (
+    <>
+      <div
+        aria-hidden
+        data-slot="scroll-area-arrow-up"
+        className={cn(
+          SCROLL_ARROW_CLASS,
+          "top-0 items-start bg-linear-to-b group-data-[overflow-y-start]/scroll-area:opacity-100",
+        )}
+      >
+        <IconChevronUp />
+      </div>
+      <div
+        aria-hidden
+        data-slot="scroll-area-arrow-down"
+        className={cn(
+          SCROLL_ARROW_CLASS,
+          "bottom-0 items-end bg-linear-to-t group-data-[overflow-y-end]/scroll-area:opacity-100",
+        )}
+      >
+        <IconChevronDown />
+      </div>
+    </>
   );
 }
 

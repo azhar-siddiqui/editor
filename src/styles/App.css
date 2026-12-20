@@ -274,10 +274,36 @@
       scroll-behavior: smooth;
     }
   }
-  /* Thin, quiet scrollbars. */
+  /* Thin, quiet scrollbars. Pages, panels, menus and lists use ScrollArea; this styles the
+     few native ones left (document code blocks, text areas) to match it. */
   * {
     scrollbar-width: thin;
     scrollbar-color: color-mix(in oklch, var(--foreground) 18%, transparent) transparent;
+  }
+
+  /* WebKit (the macOS app's webview) ignores scrollbar-color and draws a wide bar with a track:
+     draw ScrollArea's rounded thumb instead, with no track or arrow buttons. */
+  @supports not (scrollbar-color: auto) {
+    ::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+      background: transparent;
+    }
+    ::-webkit-scrollbar-track,
+    ::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      border: 2px solid transparent;
+      border-radius: 9999px;
+      background: color-mix(in oklch, var(--foreground) 20%, transparent) padding-box;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background-color: color-mix(in oklch, var(--foreground) 35%, transparent);
+    }
+    ::-webkit-scrollbar-button {
+      display: none;
+    }
   }
 
   /* Everything clickable shows a pointer: buttons, links, menu/select/command items, tabs, toggles. */

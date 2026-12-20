@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { InputGroup, InputGroupAddon } from "@/components/ui/input-group";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { IconSearch, IconCheck } from "@tabler/icons-react";
 
 function Command({ className, ...props }: React.ComponentProps<typeof CommandPrimitive>) {
@@ -78,16 +79,22 @@ function CommandInput({
   );
 }
 
-function CommandList({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.List>) {
+function CommandList({
+  className,
+  children,
+  ...props
+}: React.ComponentProps<typeof CommandPrimitive.List>) {
   return (
     <CommandPrimitive.List
       data-slot="command-list"
-      className={cn(
-        "no-scrollbar max-h-72 scroll-py-1 overflow-x-hidden overflow-y-auto outline-none",
-        className,
-      )}
+      className={cn("outline-none", className)}
       {...props}
-    />
+    >
+      {/* Scrolls in a ScrollArea, with arrows while there are more results above or below. */}
+      <ScrollArea scrollArrows viewportClassName="max-h-72 scroll-py-5">
+        {children}
+      </ScrollArea>
+    </CommandPrimitive.List>
   );
 }
 
