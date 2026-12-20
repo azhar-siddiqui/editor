@@ -1,0 +1,86 @@
+name: Desktop builds
+
+# macOS and Windows installers. Desktop builds take a while (and macOS runner minutes cost
+# more), so they run on demand and for version tags, not on every push.
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # One universal build runs natively on both Apple Silicon and Intel Macs.
+          - name: macOS
+            os: macos-latest
+            rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
+            tauri-args: --target universal-apple-darwin
+            bundle-dir: src-tauri/target/universal-apple-darwin/release/bundle
+            installers: dmg/*.dmg
+            app: macos/Editor.app
+          - name: Windows
+            os: windows-latest
+            rust-targets: ""
+            tauri-args: ""
+            bundle-dir: src-tauri/target/release/bundle
+            installers: nsis/*.exe msi/*.msi
+            app: ../editor.exe
+    defaults:
+      run:
+        # Git Bash on Windows, so the steps below are the same on both.
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: voidzero-dev/setup-vp@v1.23.1
+        with:
+          node-version-file: .node-version
+          cache: true
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust-targets }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: ${{ matrix.name }}
+
+      # The frontend is built here with vp, so Tauri's own beforeBuildCommand (`pnpm build`)
+      # is switched off for the bundle step.
+      - name: Build frontend
+        run: vp run build
+      - name: Build and bundle app
+        run: vp run tauri build ${{ matrix.tauri-args }} --config '{"build":{"beforeBuildCommand":""}}'
+
+      - name: Report sizes
+        working-directory: ${{ matrix.bundle-dir }}
+        run: |
+          {
+            echo "### ${{ matrix.name }}"
+            echo
+            echo "| File | Size |"
+            echo "| --- | --- |"
+            for file in ${{ matrix.installers }} ${{ matrix.app }}; do
+              echo "| \`$(basename "$file")\` | $(du -sh "$file" | cut -f1) |"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: editor-${{ matrix.name }}
+          if-no-files-found: error
+          path: |
+            ${{ matrix.bundle-dir }}/dmg/*.dmg
+            ${{ matrix.bundle-dir }}/nsis/*.exe
+            ${{ matrix.bundle-dir }}/msi/*.msi
