@@ -334,9 +334,13 @@
   align-items: flex-start;
 }
 
+/* The label is exactly one line tall (the body line-height), so the checkbox centers on the
+   first line of text however long the item wraps. */
 .doc-content ul[data-type="taskList"] li > label {
+  display: flex;
   flex-shrink: 0;
-  margin-top: 0.3em;
+  align-items: center;
+  height: 1.5em;
   user-select: none;
 }
 
@@ -344,6 +348,7 @@
   accent-color: var(--primary);
   width: 1em;
   height: 1em;
+  margin: 0;
 }
 
 .doc-content ul[data-type="taskList"] li > div {
