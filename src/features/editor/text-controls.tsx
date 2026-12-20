@@ -1,6 +1,6 @@
 import { IconChevronDown, IconHighlight, IconLetterA } from "@tabler/icons-react";
 import type { Editor } from "@tiptap/core";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -29,6 +29,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "cn";
 
@@ -223,6 +224,8 @@ export function FontSizeInput({
   const px = value ? fontSizeInPx(value) : null;
   const current = px === null || px === undefined ? "" : String(Math.round(px * 10) / 10);
   const [draft, setDraft] = useState<string | null>(null);
+  // The presets open under the whole box, not under its small arrow button.
+  const groupRef = useRef<HTMLDivElement>(null);
 
   /** Applies the typed size; `refocus` returns to the document (not on blur, which moves on). */
   const apply = (input: string, refocus: boolean) => {
@@ -234,7 +237,7 @@ export function FontSizeInput({
   };
 
   return (
-    <InputGroup className={cn("h-7 w-28", className)}>
+    <InputGroup ref={groupRef} className={cn("h-7 w-28", className)}>
       <InputGroupInput
         aria-label="Font size in px"
         inputMode="decimal"
@@ -259,19 +262,23 @@ export function FontSizeInput({
           >
             <IconChevronDown />
           </DropdownMenuTrigger>
-          <DropdownMenuContent className="max-h-72 min-w-20">
-            <DropdownMenuItem onClick={() => editor.chain().focus().unsetFontSize().run()}>
-              Auto
-            </DropdownMenuItem>
-            {FONT_SIZES.map((size) => (
-              <DropdownMenuItem
-                key={size}
-                className="tabular-nums"
-                onClick={() => editor.chain().focus().setFontSize(`${size}px`).run()}
-              >
-                {size}
-              </DropdownMenuItem>
-            ))}
+          <DropdownMenuContent anchor={groupRef} className="min-w-(--anchor-width) p-0">
+            <ScrollArea className="h-72">
+              <div className="p-1">
+                <DropdownMenuItem onClick={() => editor.chain().focus().unsetFontSize().run()}>
+                  Auto
+                </DropdownMenuItem>
+                {FONT_SIZES.map((size) => (
+                  <DropdownMenuItem
+                    key={size}
+                    className="tabular-nums"
+                    onClick={() => editor.chain().focus().setFontSize(`${size}px`).run()}
+                  >
+                    {size}
+                  </DropdownMenuItem>
+                ))}
+              </div>
+            </ScrollArea>
           </DropdownMenuContent>
         </DropdownMenu>
       </InputGroupAddon>
