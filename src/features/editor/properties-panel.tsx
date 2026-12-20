@@ -1,6 +1,6 @@
 import { IconChevronDown, IconFileDescription, IconFocus2, IconTrash } from "@tabler/icons-react";
 import type { Editor } from "@tiptap/core";
-import { formatDistanceToNow } from "date-fns";
+import { formatDistance } from "date-fns";
 import { Fragment, type ReactNode } from "react";
 
 import {
@@ -35,6 +35,7 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast";
+import { useNow } from "@/hooks/use-now";
 import { formatNumber } from "@/lib/format";
 
 import {
@@ -196,7 +197,7 @@ function DocumentProperties({
         <Stat label="Characters" value={formatNumber(snapshot.characters)} />
         <Stat
           label="Last saved"
-          value={savedAt ? formatDistanceToNow(savedAt, { addSuffix: true }) : "On this device"}
+          value={savedAt ? <SavedAgo savedAt={savedAt} /> : "On this device"}
         />
       </PanelSection>
       <Separator />
@@ -233,4 +234,10 @@ function DocumentProperties({
       </AlertDialog>
     </>
   );
+}
+
+/** "2 minutes ago", kept current while the document sits idle. */
+function SavedAgo({ savedAt }: { savedAt: Date }) {
+  const now = useNow();
+  return formatDistance(savedAt, now, { addSuffix: true });
 }

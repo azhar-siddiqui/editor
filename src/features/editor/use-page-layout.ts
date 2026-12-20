@@ -104,7 +104,10 @@ export function usePageLayout(
 
       view.state.doc.forEach((node, offset) => place(node, offset));
 
-      const contentHeight = root.offsetHeight;
+      // Measure to the last block, not the editor: it stretches to fill the sheets, so its own
+      // height would keep the page count from ever going down.
+      const last = root.lastElementChild;
+      const contentHeight = last ? (last.getBoundingClientRect().bottom - rootRect.top) / scale : 0;
       const pages = Math.max(1, Math.floor(Math.max(0, contentHeight - 1) / pitch) + 1);
       let currentPage = 1;
       try {

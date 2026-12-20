@@ -14,7 +14,9 @@ function detectPlatform(): Platform {
 
 export const platform = detectPlatform();
 export const isDesktop = platform !== "web";
-export const modKey = platform === "macos" ? "⌘" : "Ctrl";
+/** True on a Mac, in the desktop app or a browser: Tiptap's and the app's Mod key is ⌘ there. */
+const isApple = /Mac|iPhone|iPad/i.test(navigator.userAgent);
+export const modKey = isApple ? "⌘" : "Ctrl";
 
 type WindowState = { maximized: boolean; fullscreen: boolean; focused: boolean };
 

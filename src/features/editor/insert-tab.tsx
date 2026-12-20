@@ -215,6 +215,16 @@ function TablePopover({ editor }: { editor: Editor }) {
   );
 }
 
+/**
+ * Adds https:// to an address typed without a scheme ("example.com"), and mailto: to a bare
+ * email address. Addresses with a scheme, and in-page or relative links, are kept as typed.
+ */
+function withScheme(address: string) {
+  if (/^[a-z][a-z\d+.-]*:/i.test(address) || /^[/#]/.test(address)) return address;
+  if (/^[^\s/@]+@[^\s/@]+\.[^\s/@]+$/.test(address)) return `mailto:${address}`;
+  return `https://${address}`;
+}
+
 function ImagePopover({ editor }: { editor: Editor }) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -249,7 +259,7 @@ function ImagePopover({ editor }: { editor: Editor }) {
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (url.trim()) insert(url.trim());
+          if (url.trim()) insert(withScheme(url.trim()));
         }}
         className="flex flex-col gap-4"
       >
@@ -266,8 +276,10 @@ function ImagePopover({ editor }: { editor: Editor }) {
           <FieldLabel htmlFor={`${id}-url`}>Or from a link</FieldLabel>
           <Input
             id={`${id}-url`}
-            type="url"
-            placeholder="https://…"
+            type="text"
+            inputMode="url"
+            autoComplete="url"
+            placeholder="example.com"
             value={url}
             onChange={(event) => setUrl(event.target.value)}
           />
@@ -292,12 +304,13 @@ function LinkPopover({ editor, snapshot }: { editor: Editor; snapshot: EditorSna
 
   const apply = (event: FormEvent) => {
     event.preventDefault();
-    const href = url.trim();
+    const typed = url.trim();
+    const href = withScheme(typed);
     const chain = editor.chain().focus().extendMarkRange("link");
-    if (!href) chain.unsetLink().run();
+    if (!typed) chain.unsetLink().run();
     else if (editor.state.selection.empty && !snapshot.link)
       chain
-        .insertContent({ type: "text", text: href, marks: [{ type: "link", attrs: { href } }] })
+        .insertContent({ type: "text", text: typed, marks: [{ type: "link", attrs: { href } }] })
         .run();
     else chain.setLink({ href }).run();
     setOpen(false);
@@ -317,8 +330,10 @@ function LinkPopover({ editor, snapshot }: { editor: Editor; snapshot: EditorSna
           <FieldLabel htmlFor={`${id}-href`}>Link address</FieldLabel>
           <Input
             id={`${id}-href`}
-            type="url"
-            placeholder="https://…"
+            type="text"
+            inputMode="url"
+            autoComplete="url"
+            placeholder="example.com"
             value={url}
             onChange={(event) => setUrl(event.target.value)}
           />

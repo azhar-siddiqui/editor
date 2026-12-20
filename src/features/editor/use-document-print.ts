@@ -2,6 +2,7 @@ import type { Editor } from "@tiptap/core";
 import { useCallback, useEffect, useRef } from "react";
 
 import { toast } from "@/components/ui/toast";
+import { isInDialog } from "@/lib/keyboard";
 
 import { preparePrint, printDocument, type PrintSetup } from "./print-document";
 import { usePageGeometry, useDocumentVariables } from "./use-document-settings";
@@ -58,6 +59,7 @@ export function useDocumentPrint(editor: Editor) {
   useEffect(() => {
     const onBeforePrint = () => preparePrint(setup.current());
     const onKeyDown = (event: KeyboardEvent) => {
+      if (isInDialog(event)) return;
       if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === "p") {
         event.preventDefault();
         void print("printer");

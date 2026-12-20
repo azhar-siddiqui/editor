@@ -29,6 +29,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Slider } from "@/components/ui/slider";
@@ -37,6 +38,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useRegisterCommands } from "@/hooks/use-command-registry";
 import { formatNumber, formatPercent } from "@/lib/format";
+import { isInDialog } from "@/lib/keyboard";
 
 import "./editor.css";
 import { ZOOM_LEVELS } from "./document-presets";
@@ -138,7 +140,6 @@ function DocumentEditor({
                   aria-label={panelOpen ? "Hide properties panel" : "Show properties panel"}
                   aria-pressed={panelOpen}
                   onClick={() => set({ panelOpen: !panelOpen })}
-                  className="hidden lg:inline-flex"
                 />
               }
             >
@@ -170,17 +171,21 @@ function DocumentEditor({
         </Alert>
       )}
 
-      <div className="flex min-h-0 flex-1">
-        <DocumentCanvas editor={editor} page={page} pages={pages} />
+      <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1">
+        <ResizablePanel id="document" minSize={320}>
+          <DocumentCanvas editor={editor} page={page} pages={pages} />
+        </ResizablePanel>
         {panelOpen && (
-          <aside
-            aria-label="Properties"
-            className="hidden w-72 shrink-0 border-l border-border bg-background lg:block"
-          >
-            <PropertiesPanel editor={editor} snapshot={snapshot} savedAt={savedAt} />
-          </aside>
+          <>
+            <ResizableHandle withHandle />
+            <ResizablePanel id="properties" defaultSize={288} minSize={240} maxSize={480}>
+              <aside aria-label="Properties" className="h-full bg-background">
+                <PropertiesPanel editor={editor} snapshot={snapshot} savedAt={savedAt} />
+              </aside>
+            </ResizablePanel>
+          </>
         )}
-      </div>
+      </ResizablePanelGroup>
       {statusBarVisible && (
         <StatusBar
           currentPage={currentPage}
@@ -265,7 +270,7 @@ function DocumentCanvas({
   const totalHeight = pages * page.height + (pages - 1) * PAGE_GAP;
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col bg-muted">
+    <div className="flex h-full min-w-0 flex-col bg-muted">
       <ScrollArea className="min-h-0 flex-1">
         <div className="flex min-w-fit justify-center p-8">
           {/* Reserve the scaled size so scrolling matches what is drawn. */}
@@ -295,8 +300,8 @@ function DocumentCanvas({
               ))}
               <EditorContent
                 editor={editor}
-                className="relative"
-                style={{ padding: `${page.marginY}px ${page.marginX}px` }}
+                className="relative flex flex-col"
+                style={{ padding: `${page.marginY}px ${page.marginX}px`, minHeight: totalHeight }}
               />
             </div>
           </div>
@@ -431,7 +436,7 @@ function useEditorShortcuts(
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey)) return;
+      if (!(event.metaKey || event.ctrlKey) || isInDialog(event)) return;
       const key = event.key.toLowerCase();
       if (event.shiftKey && key === "p") {
         event.preventDefault();

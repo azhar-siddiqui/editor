@@ -1,0 +1,325 @@
+// @vitest-environment happy-dom
+import { Editor } from "@tiptap/core";
+import { strFromU8, unzipSync } from "fflate";
+import { describe, expect, it, vi } from "vite-plus/test";
+
+// Node build of mammoth lacks the browser build's arrayBuffer input; adapt it for the test only.
+vi.mock("mammoth", async (load) => {
+  const real = (await load()) as { default: Record<string, (...a: unknown[]) => unknown> };
+  const m = real.default;
+  return {
+    default: {
+      ...m,
+      convertToHtml: (input: { arrayBuffer: ArrayBuffer }, opts: unknown) =>
+        m.convertToHtml!({ buffer: Buffer.from(input.arrayBuffer) }, opts),
+    },
+  };
+});
+
+import { exportDocx } from "./export-docx";
+import {
+  createExtensions,
+  getBlockSpacing,
+  getBullet,
+  getDocumentStyle,
+  getNumbering,
+} from "./extensions";
+import { importDocx } from "./import-docx";
+import { INITIAL_CONTENT } from "./initial-content";
+
+const SETUP = {
+  title: "T",
+  width: 816,
+  height: 1056,
+  marginX: 96,
+  marginY: 96,
+  landscape: false,
+  headingColor: "#222222",
+  headingFont: "Inter",
+  bodyFont: "Inter",
+  paragraphSpacingEm: 0.5,
+};
+
+async function roundTrip(e: Editor) {
+  const blob = await exportDocx({ ...SETUP, doc: e.getJSON() });
+  return importDocx(new File([await blob.arrayBuffer()], "t.docx"));
+}
+
+async function documentXml(e: Editor) {
+  const blob = await exportDocx({ ...SETUP, doc: e.getJSON() });
+  return strFromU8(unzipSync(new Uint8Array(await blob.arrayBuffer()))["word/document.xml"]!);
+}
+
+function make(content = "<p>Hello world</p>") {
+  return new Editor({ extensions: createExtensions(), content });
+}
+const selectAll = (e: Editor) => e.commands.selectAll();
+
+describe("editor commands", () => {
+  it("loads initial content", () => {
+    const e = make(INITIAL_CONTENT);
+    expect(e.getText().length).toBeGreaterThan(0);
+  });
+
+  it("marks", () => {
+    const e = make();
+    selectAll(e);
+    e.chain()
+      .toggleBold()
+      .toggleItalic()
+      .toggleUnderline()
+      .toggleStrike()
+      .toggleSuperscript()
+      .run();
+    const html = e.getHTML();
+    for (const t of ["<strong>", "<em>", "<u>", "<s>", "<sup>"]) expect(html).toContain(t);
+  });
+
+  it("font family/size/color/highlight survive HTML", () => {
+    const e = make();
+    selectAll(e);
+    e.chain()
+      .setFontFamily("Georgia")
+      .setFontSize("20px")
+      .setColor("#ff0000")
+      .setHighlight({ color: "#ffff00" })
+      .run();
+    const html = e.getHTML();
+    const e2 = make(html);
+    expect(e2.getHTML()).toBe(html);
+    expect(html).toMatch(/Georgia/);
+    expect(html).toMatch(/20px/);
+  });
+
+  it("alignment", () => {
+    const e = make();
+    e.commands.setTextAlign("center");
+    expect(e.getHTML()).toContain("text-align: center");
+  });
+
+  it("document styles", () => {
+    const e = make();
+    for (const s of [
+      "heading-1",
+      "heading-2",
+      "heading-3",
+      "title",
+      "subtitle",
+      "quote",
+      "no-spacing",
+      "subtle-emphasis",
+      "normal",
+    ] as const) {
+      expect(e.commands.setDocumentStyle(s)).toBe(true);
+      expect(getDocumentStyle(e)).toBe(s);
+      // survives html round-trip
+      expect(getDocumentStyle(make(e.getHTML()))).toBe(s);
+    }
+  });
+
+  it("indent / outdent paragraphs", () => {
+    const e = make();
+    e.commands.indent();
+    e.commands.indent();
+    expect(make(e.getHTML()).getJSON().content?.[0]?.attrs?.indent).toBe(2);
+    e.commands.outdent();
+    expect(e.getJSON().content?.[0]?.attrs?.indent).toBe(1);
+  });
+
+  it("numbering library", () => {
+    const e = make();
+    e.commands.setNumbering("upper-alpha" as never);
+    expect(getNumbering(e)).toBe("upper-alpha");
+    expect(getNumbering(make(e.getHTML()))).toBe("upper-alpha");
+    e.commands.setNumbering(null);
+    expect(getNumbering(e)).toBeNull();
+  });
+
+  it("bullet library", () => {
+    const e = make();
+    e.commands.setBullet("square" as never);
+    expect(getBullet(e)).toBe("square");
+    expect(getBullet(make(e.getHTML()))).toBe("square");
+    e.commands.setBullet(null);
+    expect(getBullet(e)).toBeNull();
+  });
+
+  it("switch bullet -> numbering", () => {
+    const e = make();
+    e.commands.setBullet("disc" as never);
+    e.commands.setNumbering("decimal" as never);
+    expect(getNumbering(e)).toBe("decimal");
+    expect(getBullet(e)).toBeNull();
+  });
+
+  it("block spacing", () => {
+    const e = make();
+    e.commands.setBlockSpacing({ lineSpacing: "1.5", spacingBefore: 12, spacingAfter: 6 });
+    expect(getBlockSpacing(e)).toEqual({ lineSpacing: "1.5", spacingBefore: 12, spacingAfter: 6 });
+    expect(getBlockSpacing(make(e.getHTML()))).toEqual({
+      lineSpacing: "1.5",
+      spacingBefore: 12,
+      spacingAfter: 6,
+    });
+    e.commands.setBlockSpacing({ lineSpacing: "24px" });
+    expect(getBlockSpacing(make(e.getHTML())).lineSpacing).toBe("24px");
+    // heading too
+    e.commands.setDocumentStyle("heading-1");
+    e.commands.setBlockSpacing({ spacingAfter: 0 });
+    expect(getBlockSpacing(make(e.getHTML())).spacingAfter).toBe(0);
+  });
+
+  it("tables, task list, image, link, page break", () => {
+    const e = make();
+    expect(e.commands.insertTable({ rows: 3, cols: 4, withHeaderRow: true })).toBe(true);
+    expect(e.getHTML()).toContain("<table");
+    e.commands.setTextSelection(e.state.doc.content.size - 1);
+    expect(e.chain().focus("end").toggleTaskList().run()).toBe(true);
+    expect(e.commands.setImage({ src: "data:image/png;base64,iVBORw0KGgo=" })).toBe(true);
+    expect(e.commands.insertContent({ type: "pageBreak" })).toBe(true);
+    const html = e.getHTML();
+    expect(make(html).getHTML()).toBe(html);
+  });
+
+  it("character count", () => {
+    const e = make("<p>one two three</p>");
+    expect(e.storage.characterCount.words()).toBe(3);
+  });
+});
+
+describe("word round trip", () => {
+  it("exports and re-imports", async () => {
+    const e = make(INITIAL_CONTENT);
+    e.commands.focus("end");
+    e.commands.insertContent(
+      "<ol><li><p>first</p></li><li><p>second</p></li></ol><ul><li><p>bul</p></li></ul>",
+    );
+    e.commands.insertContent(
+      '<p><strong>BoldText</strong> <em>ItalText</em> <span style="color: #ff0000">RedText</span></p>',
+    );
+    e.commands.insertTable({ rows: 2, cols: 2, withHeaderRow: false });
+    e.commands.setBlockSpacing({ lineSpacing: "2", spacingBefore: 10, spacingAfter: 20 });
+    const blob = await exportDocx({
+      doc: e.getJSON(),
+      title: "T",
+      width: 816,
+      height: 1056,
+      marginX: 96,
+      marginY: 96,
+      landscape: false,
+      headingColor: "#222222",
+      headingFont: "Inter",
+      bodyFont: "Inter",
+      paragraphSpacingEm: 0.5,
+    });
+    expect(blob.size).toBeGreaterThan(1000);
+    const file = new File([await blob.arrayBuffer()], "t.docx");
+    const { html, lossy } = await importDocx(file);
+    expect(lossy).toBe(false);
+    for (const t of ["BoldText", "ItalText", "RedText", "first", "second", "bul"])
+      expect(html).toContain(t);
+    expect(html).toMatch(/<strong>BoldText/);
+    expect(html).toMatch(/<ol/);
+    expect(html).toMatch(/<ul/);
+    expect(html).toMatch(/<table/);
+    const back = make(html);
+    expect(back.getText()).toContain("RedText");
+  });
+
+  it("keeps plain table rows out of the header", async () => {
+    const e = make(
+      "<table><tbody><tr><td><p>a</p></td><td><p>b</p></td></tr><tr><td><p>c</p></td><td><p>d</p></td></tr></tbody></table>",
+    );
+    const { html } = await roundTrip(e);
+    expect(html).not.toContain("<th");
+    expect(html).toContain("<td");
+  });
+
+  it("keeps a real header row", async () => {
+    const e = make();
+    e.commands.insertTable({ rows: 2, cols: 2, withHeaderRow: true });
+    const { html } = await roundTrip(e);
+    expect(html.match(/<th[ >]/g)).toHaveLength(2);
+  });
+
+  it("exports the start number of a numbered list", async () => {
+    const xml = await documentXml(make('<ol start="3"><li><p>third</p></li></ol>'));
+    expect(xml).toContain("third");
+    const numbering = await exportDocx({
+      ...SETUP,
+      doc: make('<ol start="3"><li><p>third</p></li></ol>').getJSON(),
+    }).then(async (blob) =>
+      strFromU8(unzipSync(new Uint8Array(await blob.arrayBuffer()))["word/numbering.xml"]!),
+    );
+    expect(numbering).toMatch(/<w:start w:val="3"\/>/);
+  });
+});
+
+describe("style gallery inside blocks", () => {
+  for (const [wrapper, html, tag] of [
+    ["list", "<ul><li><p>item</p></li></ul>", "<ul"],
+    ["quote", "<blockquote><p>quoted</p></blockquote>", "<blockquote"],
+  ] as const) {
+    for (const style of ["title", "quote", "normal"] as const) {
+      it(`${style} keeps the paragraph in its ${wrapper}`, () => {
+        const e = make(html);
+        e.commands.setTextSelection(3);
+        e.commands.setDocumentStyle(style);
+        expect(e.getHTML()).toContain(tag);
+        expect(getDocumentStyle(e)).toBe(style);
+      });
+    }
+  }
+
+  it("turns a heading back into a paragraph", () => {
+    const e = make("<h2>Head</h2>");
+    e.commands.setDocumentStyle("title");
+    expect(e.getHTML()).toBe('<p data-style="title">Head</p>');
+  });
+});
+
+describe("word export details", () => {
+  it("keeps links and subtle emphasis without a lossy warning", async () => {
+    const e = make(
+      '<p data-style="subtle-emphasis">quiet</p><p><a href="https://example.com">site</a></p>',
+    );
+    const { html, lossy } = await roundTrip(e);
+    expect(lossy).toBe(false);
+    expect(html).toContain('<p data-style="subtle-emphasis">quiet</p>');
+    expect(html).toContain('href="https://example.com"');
+  });
+
+  it("restarts numbering for numbered lists in separate bulleted lists", async () => {
+    const nested = "<ul><li><p>b</p><ol><li><p>n</p></li></ol></li></ul>";
+    const xml = await documentXml(make(`${nested}<p>gap</p>${nested}`));
+    const ids = [...xml.matchAll(/<w:ilvl w:val="1"\/><w:numId w:val="(\d+)"\/>/g)].map(
+      (m) => m[1],
+    );
+    expect(ids).toHaveLength(2);
+    expect(ids[0]).not.toBe(ids[1]);
+  });
+
+  it("continues numbering for a list nested in a numbered list", async () => {
+    const xml = await documentXml(
+      make("<ol><li><p>a</p><ol><li><p>a1</p></li></ol></li><li><p>b</p></li></ol>"),
+    );
+    const ids = new Set([...xml.matchAll(/<w:numId w:val="(\d+)"\/>/g)].map((m) => m[1]));
+    expect(ids.size).toBe(1);
+  });
+
+  it("exports text colors", async () => {
+    const xml = await documentXml(make('<p><span style="color: #ff0000">red</span></p>'));
+    expect(xml).toContain('<w:color w:val="ff0000"/>');
+  });
+});
+
+describe("spacing on older documents", () => {
+  it("clears line height kept on the text, with nothing selected", () => {
+    const e = make('<p><span style="line-height: 3">old text</span></p>');
+    e.commands.setTextSelection(2);
+    expect(getBlockSpacing(e).lineSpacing).toBe("3");
+    e.commands.setBlockSpacing({ lineSpacing: null });
+    expect(e.getHTML()).not.toContain("line-height");
+    expect(getBlockSpacing(e).lineSpacing).toBeNull();
+  });
+});

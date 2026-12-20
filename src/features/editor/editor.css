@@ -4,7 +4,10 @@
  * Colors are app tokens, so the page follows light and dark themes.
  */
 
+/* The editor fills the whole sheet, so clicking empty page space below the text puts the
+   cursor at the end. */
 .doc-content {
+  flex: 1;
   min-height: 100%;
   font-family: var(--doc-body-font);
   font-size: 1rem;
@@ -47,8 +50,10 @@
 }
 
 /* A paragraph's own "space after" replaces the default gap above the next block (which can
-   still set its own "space before"; the larger one wins). */
-.doc-content > [data-spacing-after] + * {
+   still set its own "space before"; the larger one wins). Applies at any depth: in quotes and
+   table cells, and in lists, where the gap sits on the next list item. */
+.doc-content [data-spacing-after] + *,
+.doc-content li:has(> [data-spacing-after]:last-child) + li {
   margin-top: 0;
 }
 

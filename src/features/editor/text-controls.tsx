@@ -77,6 +77,17 @@ export function FontFamilySelect({
   );
 }
 
+/** A CSS font size ("12px", "11pt", "1.5em") in px, or null when it isn't a plain length. */
+function fontSizeInPx(value: string) {
+  const match = /^(\d+(?:\.\d+)?)(px|pt|r?em)?$/.exec(value.trim());
+  if (!match) return null;
+  const size = Number(match[1]);
+  const unit = match[2];
+  if (unit === "pt") return (size * 4) / 3;
+  if (unit === "em" || unit === "rem") return size * 16;
+  return size;
+}
+
 /** Font size in px: type a number or pick a preset. Empty means the style's own size. */
 export function FontSizeInput({
   editor,
@@ -87,13 +98,15 @@ export function FontSizeInput({
   value: string | null;
   className?: string;
 }) {
-  const current = value ? String(Number.parseFloat(value)) : "";
+  const px = value ? fontSizeInPx(value) : null;
+  const current = px === null || px === undefined ? "" : String(Math.round(px * 10) / 10);
   const [draft, setDraft] = useState<string | null>(null);
 
-  const apply = (input: string) => {
+  /** Applies the typed size; `refocus` returns to the document (not on blur, which moves on). */
+  const apply = (input: string, refocus: boolean) => {
     setDraft(null);
     const size = Number.parseFloat(input);
-    const chain = editor.chain().focus();
+    const chain = refocus ? editor.chain().focus() : editor.chain();
     if (!input.trim() || Number.isNaN(size)) chain.unsetFontSize().run();
     else chain.setFontSize(`${Math.min(400, Math.max(1, size))}px`).run();
   };
@@ -106,11 +119,11 @@ export function FontSizeInput({
         placeholder="Auto"
         value={draft ?? current}
         onChange={(event) => setDraft(event.target.value)}
-        onBlur={() => draft !== null && apply(draft)}
+        onBlur={() => draft !== null && apply(draft, false)}
         onKeyDown={(event) => {
           if (event.key === "Enter") {
             event.preventDefault();
-            apply(draft ?? current);
+            apply(draft ?? current, true);
           }
           if (event.key === "Escape") setDraft(null);
         }}

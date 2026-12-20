@@ -1,5 +1,5 @@
 import { IconColumnInsertRight, IconRowInsertBottom } from "@tabler/icons-react";
-import { useRef, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
@@ -113,6 +113,8 @@ function SizeInput({
   value: number;
   onChange: (value: number) => void;
 }) {
+  // What's typed, while it's being edited: lets the field be cleared to type a new number.
+  const [draft, setDraft] = useState<string | null>(null);
   return (
     <InputGroup className="min-w-0 flex-1">
       <InputGroupAddon>{icon}</InputGroupAddon>
@@ -122,11 +124,13 @@ function SizeInput({
         inputMode="numeric"
         min={1}
         max={MAX_SIZE}
-        value={value}
+        value={draft ?? value}
         onChange={(event) => {
+          setDraft(event.target.value);
           const next = Number.parseInt(event.target.value, 10);
           if (!Number.isNaN(next)) onChange(clamp(next));
         }}
+        onBlur={() => setDraft(null)}
         className="tabular-nums"
       />
     </InputGroup>

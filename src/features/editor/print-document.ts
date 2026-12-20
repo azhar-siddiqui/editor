@@ -56,10 +56,17 @@ export async function printDocument(setup: PrintSetup) {
   preparePrint(setup);
 
   // The browser and macOS use the page title as the PDF's file name.
+  // Tauri's native print sheet may not fire afterprint, so also restore once print() returns.
   const previousTitle = document.title;
   document.title = setup.title;
-  window.addEventListener("afterprint", () => (document.title = previousTitle), { once: true });
+  const restoreTitle = () => (document.title = previousTitle);
+  window.addEventListener("afterprint", restoreTitle, { once: true });
 
-  const result: unknown = window.print();
-  if (result instanceof Promise) await result;
+  try {
+    const result: unknown = window.print();
+    if (result instanceof Promise) await result;
+  } finally {
+    window.removeEventListener("afterprint", restoreTitle);
+    restoreTitle();
+  }
 }

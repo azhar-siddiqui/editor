@@ -1,4 +1,4 @@
-import { Extension, type Editor } from "@tiptap/core";
+import { Extension, type ChainedCommands, type Editor } from "@tiptap/core";
 import Highlight from "@tiptap/extension-highlight";
 import Image from "@tiptap/extension-image";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
@@ -184,19 +184,13 @@ const DocumentStyles = Extension.create({
             case "heading-3":
               return chain().setHeading({ level: 3 }).run();
             case "normal":
-              return chain()
-                .setParagraph()
-                .updateAttributes("paragraph", { blockStyle: null })
-                .run();
+              return applyBlockStyle(chain(), null);
             case "no-spacing":
             case "title":
             case "subtitle":
             case "subtle-emphasis":
             case "quote":
-              return chain()
-                .setParagraph()
-                .updateAttributes("paragraph", { blockStyle: style satisfies BlockStyle })
-                .run();
+              return applyBlockStyle(chain(), style satisfies BlockStyle);
           }
         },
 
@@ -237,8 +231,14 @@ const DocumentStyles = Extension.create({
           const next = chain()
             .updateAttributes("paragraph", spacing)
             .updateAttributes("heading", spacing);
-          // Older documents kept line height on the text; clear it so the paragraph's wins.
-          if ("lineSpacing" in spacing) next.unsetLineHeight();
+          // Older documents kept line height on the text; clear it from the whole paragraphs
+          // (and the typing marks) so the paragraph's wins.
+          if ("lineSpacing" in spacing) {
+            next.unsetLineHeight().command(({ tr }) => {
+              clearTextLineHeight(tr);
+              return true;
+            });
+          }
           next.run();
           return true;
         },
@@ -260,6 +260,36 @@ const DocumentStyles = Extension.create({
     };
   },
 });
+
+/**
+ * Sets a paragraph style. Only headings are turned into paragraphs: setParagraph() on a paragraph
+ * is a no-op that falls back to clearNodes(), which would lift it out of its list or quote.
+ */
+function applyBlockStyle(chain: ChainedCommands, blockStyle: BlockStyle | null) {
+  return chain
+    .command(({ editor, commands }) => !editor.isActive("heading") || commands.setParagraph())
+    .updateAttributes("paragraph", { blockStyle })
+    .run();
+}
+
+/** Removes line height kept on text (older documents) from every block the selection touches. */
+function clearTextLineHeight(tr: Transaction) {
+  const { from, to } = tr.selection;
+  tr.doc.nodesBetween(from, to, (block, blockPos) => {
+    if (!block.isTextblock) return true;
+    block.descendants((child, offset) => {
+      const mark = child.marks.find((m) => m.type.name === "textStyle" && m.attrs.lineHeight);
+      if (!child.isText || !mark) return;
+      const start = blockPos + 1 + offset;
+      tr.addMark(
+        start,
+        start + child.nodeSize,
+        mark.type.create({ ...mark.attrs, lineHeight: null }),
+      );
+    });
+    return false;
+  });
+}
 
 /** Updates the outermost list of the given type around the selection. */
 function setOutermostListAttrs(tr: Transaction, type: string, attrs: Record<string, unknown>) {

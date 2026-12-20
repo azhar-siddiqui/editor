@@ -62,7 +62,8 @@ const INDENT_PX = 40;
 /** One Word bullet definition per bullet in the bullet library. */
 const bulletsReference = (id: BulletId) => `bullets-${id}`;
 /** One Word numbering definition per scheme in the numbering library. */
-const numbersReference = (id: NumberingId) => `numbers-${id}`;
+const numbersReference = (id: NumberingId, start = 1) =>
+  start === 1 ? `numbers-${id}` : `numbers-${id}-from-${start}`;
 
 type NumberFormat = (typeof LevelFormat)[keyof typeof LevelFormat];
 interface NumberLevel {
@@ -169,10 +170,10 @@ function hexColor(css: string): string {
   probe.remove();
   if (wasDark) root.classList.add("dark");
 
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 1;
-  const context = canvas.getContext("2d", { willReadFrequently: true });
-  let hex = "000000";
+  let hex = parseCssColor(computed) ?? "000000";
+  const canvas = hex === "000000" && !isBlack(computed) ? document.createElement("canvas") : null;
+  if (canvas) canvas.width = canvas.height = 1;
+  const context = canvas?.getContext("2d", { willReadFrequently: true });
   if (context) {
     context.fillStyle = "#fff";
     context.fillRect(0, 0, 1, 1);
@@ -185,6 +186,84 @@ function hexColor(css: string): string {
   return hex;
 }
 
+const isBlack = (css: string) => parseCssColor(css) === "000000";
+
+const toHex = (channels: number[]) =>
+  channels
+    .map((v) =>
+      Math.round(Math.min(1, Math.max(0, v)) * 255)
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("");
+
+/** sRGB (0–1, already gamma-encoded) blended onto white by alpha. */
+const onWhite = (rgb: number[], alpha: number) => rgb.map((v) => v * alpha + (1 - alpha));
+
+const gamma = (v: number) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
+
+function oklabToSrgb(l: number, a: number, b: number) {
+  const l_ = (l + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m_ = (l - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s_ = (l - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  return [
+    4.0767416621 * l_ - 3.3077115913 * m_ + 0.2309699292 * s_,
+    -1.2684380046 * l_ + 2.6097574011 * m_ - 0.3413193965 * s_,
+    -0.0041960863 * l_ - 0.7034186147 * m_ + 1.707614701 * s_,
+  ].map(gamma);
+}
+
+/**
+ * A computed CSS color (hex, rgb(), color(srgb), oklab(), oklch()) as hex on white, or null when
+ * the syntax isn't one of these. Done in code because older WebKit canvases can't parse oklch.
+ */
+function parseCssColor(css: string): string | null {
+  const value = css.trim().toLowerCase();
+  const hexMatch = /^#([0-9a-f]{3}|[0-9a-f]{6})$/.exec(value);
+  if (hexMatch) {
+    const digits = hexMatch[1]!;
+    return digits.length === 3 ? digits.replace(/./g, "$&$&") : digits;
+  }
+  const fn = /^([a-z]+)\((.*)\)$/.exec(value);
+  if (!fn) return null;
+  const [, name = "", body = ""] = fn;
+  const [channelPart = "", alphaPart] = body.replace(/,/g, " ").split("/");
+  const parts = channelPart.trim().split(/\s+/);
+  const num = (part: string | undefined, percentScale = 1) => {
+    if (!part || part === "none") return 0;
+    return part.endsWith("%") ? (Number.parseFloat(part) / 100) * percentScale : Number(part);
+  };
+  // rgba(r, g, b, a) carries the alpha as a fourth channel.
+  const alphaText = alphaPart?.trim() ?? (parts.length === 4 ? parts.pop() : undefined);
+  const alpha = alphaText === undefined ? 1 : num(alphaText, 1);
+  if (Number.isNaN(alpha)) return null;
+
+  let rgb: number[];
+  switch (name) {
+    case "rgb":
+    case "rgba":
+      rgb = parts.slice(0, 3).map((part) => num(part, 255) / 255);
+      break;
+    case "color":
+      if (parts[0] !== "srgb") return null;
+      rgb = parts.slice(1, 4).map((part) => num(part, 1));
+      break;
+    case "oklab":
+      rgb = oklabToSrgb(num(parts[0], 1), num(parts[1], 0.4), num(parts[2], 0.4));
+      break;
+    case "oklch": {
+      const chroma = num(parts[1], 0.4);
+      const hue = (num(parts[2]) * Math.PI) / 180;
+      rgb = oklabToSrgb(num(parts[0], 1), chroma * Math.cos(hue), chroma * Math.sin(hue));
+      break;
+    }
+    default:
+      return null;
+  }
+  if (rgb.length !== 3 || rgb.some(Number.isNaN)) return null;
+  return toHex(onWhite(rgb, alpha));
+}
+
 interface ImageInfo {
   data: ArrayBuffer;
   type: "png" | "jpg" | "gif" | "bmp";
@@ -192,9 +271,23 @@ interface ImageInfo {
   height: number;
 }
 
+/** A data: URL as a Blob, without fetch (the desktop CSP's connect-src doesn't allow data:). */
+function dataUrlToBlob(src: string): Blob | null {
+  const match = /^data:([^;,]*)((?:;[^;,]*)*?),(.*)$/s.exec(src);
+  if (!match) return null;
+  const [, mime = "", params = "", payload = ""] = match;
+  if (!params.includes(";base64")) {
+    return new Blob([decodeURIComponent(payload)], { type: mime });
+  }
+  const binary = atob(payload);
+  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  return new Blob([bytes], { type: mime });
+}
+
 async function loadImage(src: string): Promise<ImageInfo | null> {
   try {
-    const blob = await (await fetch(src)).blob();
+    const blob = src.startsWith("data:") ? dataUrlToBlob(src) : await (await fetch(src)).blob();
+    if (!blob) return null;
     const formats: [string, ImageInfo["type"]][] = [
       ["png", "png"],
       ["jpeg", "jpg"],
@@ -281,9 +374,16 @@ function runOptions(marks: Mark[] | undefined, base: Partial<IRunOptions> = {}) 
 interface Context {
   images: Map<string, ImageInfo | null>;
   contentWidth: number;
+  /** Counter for Word numbering instances; each new numbered list restarts at its start. */
   listInstance: number;
+  /** Instance of the numbered list being written, or null when not inside one. */
+  activeInstance: number | null;
   /** Numbering scheme of the outermost numbered list being written; nested lists follow it. */
   numbering: NumberingId;
+  /** First number of the outermost numbered list being written. */
+  listStart: number;
+  /** Schemes used with a start other than 1; each needs its own Word definition. */
+  customStarts: Map<string, { id: NumberingId; start: number }>;
   /** Bullet of the outermost bulleted list being written. */
   bullet: BulletId;
   /** Run formatting every text run starts from, e.g. bold in table header cells. */
@@ -420,16 +520,28 @@ function convertBlock(
     case "bulletList":
     case "orderedList": {
       const ordered = node.type === "orderedList";
-      // Each numbered list counts from 1, like in the editor.
-      const instance = ordered && listLevel < 0 ? ++ctx.listInstance : ctx.listInstance;
+      // Each numbered list counts from its start, like in the editor; only lists nested
+      // directly in a numbered list continue its numbering.
+      const outerInstance = ctx.activeInstance;
+      const instance = ordered ? (outerInstance ?? ++ctx.listInstance) : ctx.listInstance;
+      ctx.activeInstance = ordered ? instance : null;
       if (listLevel < 0) {
         const numbering = node.attrs?.numbering as NumberingId | null | undefined;
         const bullet = node.attrs?.bullet as BulletId | null | undefined;
         ctx.numbering = ordered && numbering ? numbering : "decimal";
         ctx.bullet = !ordered && bullet ? bullet : "disc";
+        if (ordered) {
+          const start = Number(node.attrs?.start);
+          ctx.listStart = Number.isInteger(start) && start > 0 ? start : 1;
+        }
       }
-      const reference = ordered ? numbersReference(ctx.numbering) : bulletsReference(ctx.bullet);
-      return (node.content ?? []).flatMap((item) =>
+      const reference = ordered
+        ? numbersReference(ctx.numbering, ctx.listStart)
+        : bulletsReference(ctx.bullet);
+      if (ordered && ctx.listStart !== 1) {
+        ctx.customStarts.set(reference, { id: ctx.numbering, start: ctx.listStart });
+      }
+      const paragraphs = (node.content ?? []).flatMap((item) =>
         (item.content ?? []).flatMap((child, index) =>
           child.type === "paragraph" && index === 0
             ? convertBlocks([child], ctx, {
@@ -444,6 +556,8 @@ function convertBlock(
               : convertBlocks([child], ctx, extra, listLevel + 1),
         ),
       );
+      ctx.activeInstance = outerInstance;
+      return paragraphs;
     }
     case "taskList":
       return (node.content ?? []).flatMap((item) => {
@@ -550,7 +664,9 @@ function convertTable(node: JSONContent, ctx: Context) {
               children: children.length > 0 ? children : [new Paragraph({})],
             });
           }),
-          tableHeader: (row.content ?? []).every((cell) => cell.type === "tableHeader"),
+          // Leave it out rather than false: readers like mammoth treat any <w:tblHeader> as on.
+          tableHeader:
+            (row.content ?? []).every((cell) => cell.type === "tableHeader") || undefined,
         }),
     ),
   });
@@ -566,7 +682,10 @@ export async function exportDocx(setup: DocxSetup): Promise<Blob> {
     images,
     contentWidth,
     listInstance: 0,
+    activeInstance: null,
     numbering: "decimal",
+    listStart: 1,
+    customStarts: new Map(),
     bullet: "disc",
   };
   const body = convertBlocks(setup.doc.content, ctx);
@@ -575,11 +694,12 @@ export async function exportDocx(setup: DocxSetup): Promise<Blob> {
   const muted = hexColor("var(--muted-foreground)");
   const headingFont = fontName(setup.headingFont);
   const after = twips(setup.paragraphSpacingEm * BODY_SIZE_PX);
-  const listLevels = (level: (level: number) => NumberLevel, hanging = 18) =>
+  const listLevels = (level: (level: number) => NumberLevel, hanging = 18, start = 1) =>
     Array.from({ length: 9 }, (_, index) => {
       const { format, text, legal } = level(index);
       return {
         level: index,
+        ...(index === 0 && start !== 1 && { start }),
         format,
         text,
         ...(legal && { isLegalNumberingStyle: true }),
@@ -666,6 +786,10 @@ export async function exportDocx(setup: DocxSetup): Promise<Blob> {
         ...NUMBERING_FORMATS.map(({ id }) => ({
           reference: numbersReference(id),
           levels: listLevels((l) => numberLevel(id, l), NUMBER_HANGING[id]),
+        })),
+        ...[...ctx.customStarts].map(([reference, { id, start }]) => ({
+          reference,
+          levels: listLevels((l) => numberLevel(id, l), NUMBER_HANGING[id], start),
         })),
       ],
     },

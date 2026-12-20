@@ -42,7 +42,8 @@ export function useDocumentEditor() {
   });
 
   function save(current: Editor | null = editor) {
-    if (!current) return;
+    timer.current = undefined;
+    if (!current || current.isDestroyed) return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(current.getJSON()));
       setStatus("saved");
@@ -52,7 +53,26 @@ export function useDocumentEditor() {
     }
   }
 
-  useEffect(() => () => clearTimeout(timer.current), []);
+  // Write a pending save right away when the page unmounts or the window reloads or closes,
+  // instead of dropping edits made in the last SAVE_DELAY_MS.
+  const flushRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    flushRef.current = () => {
+      if (timer.current === undefined) return;
+      clearTimeout(timer.current);
+      save();
+    };
+  });
+  useEffect(() => {
+    const flush = () => flushRef.current();
+    window.addEventListener("beforeunload", flush);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("beforeunload", flush);
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, []);
 
   return { editor, status, savedAt, retrySave: () => save() };
 }

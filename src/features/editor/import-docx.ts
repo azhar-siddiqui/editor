@@ -14,13 +14,16 @@ const STYLE_MAP = [
   "p[style-name='Heading 4'] => h3:fresh",
   "p[style-name='Heading 5'] => h3:fresh",
   "p[style-name='Heading 6'] => h3:fresh",
+  "p[style-name='Subtle Emphasis'] => p.subtle-emphasis:fresh",
   "r[style-name='Subtle Emphasis'] => em",
+  // Links are already links; the run style only colors them, so drop it without a warning.
+  "r[style-name='Hyperlink'] =>",
   "br[type='page'] => div.page-break:fresh",
   "u => u",
   "strike => s",
 ];
 
-const BLOCK_STYLES = ["title", "subtitle", "quote", "no-spacing"];
+const BLOCK_STYLES = ["title", "subtitle", "quote", "no-spacing", "subtle-emphasis"];
 
 export interface ImportedDocument {
   html: string;
