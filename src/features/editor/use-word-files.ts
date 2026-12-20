@@ -9,6 +9,7 @@ import { exportDocx } from "./export-docx";
 import { hasDifferentFirstPage, hasOddEvenPages, marginBands } from "./header-footer";
 import { importDocx, type ImportedDocument } from "./import-docx";
 import { importPdf, PdfHasNoTextError, PdfIsLockedError } from "./import-pdf";
+import { nameFromFile } from "./document-name";
 import { documentTitle } from "./use-document-print";
 import { useDocumentSettings, usePageGeometry } from "./use-document-settings";
 
@@ -37,6 +38,7 @@ export function useWordFiles(editor: Editor) {
 
   const load = ({ html, lossy }: ImportedDocument, name: string) => {
     editor.chain().focus().setContent(html, { emitUpdate: true }).setTextSelection(1).run();
+    settings.set({ documentName: nameFromFile(name) });
     const pdf = name.toLowerCase().endsWith(".pdf");
     toast.add({
       title: `Opened “${name}”`,

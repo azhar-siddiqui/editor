@@ -32,6 +32,8 @@ export interface PageMargins {
 export type RibbonTab = "home" | "insert" | "design" | "layout" | "view";
 
 interface DocumentSettings extends HeaderFooterSettings {
+  /** The name the user gave the document; "" while untitled. Used for exported file names. */
+  documentName: string;
   ribbonTab: RibbonTab;
   panelOpen: boolean;
   statusBarVisible: boolean;
@@ -59,6 +61,7 @@ interface DocumentSettings extends HeaderFooterSettings {
 export const useDocumentSettings = create<DocumentSettings>()(
   persist(
     (set, get) => ({
+      documentName: "",
       ribbonTab: "home",
       panelOpen: true,
       statusBarVisible: true,

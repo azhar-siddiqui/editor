@@ -7,10 +7,20 @@ import { isInDialog } from "@/lib/keyboard";
 import { preparePrint, printDocument, type PrintSetup } from "./print-document";
 import { hasOddEvenPages, marginBands } from "./header-footer";
 import { PAGE_NUMBER_FIELD_SELECTOR } from "./page-layout";
-import { useDocumentVariables, useHeaderFooter, usePageGeometry } from "./use-document-settings";
+import {
+  useDocumentSettings,
+  useDocumentVariables,
+  useHeaderFooter,
+  usePageGeometry,
+} from "./use-document-settings";
 
-/** The first heading or line of text, used as the PDF's file name. */
+/**
+ * The name for exported files: the name the user gave the document, or else its first heading
+ * or line of text.
+ */
 export function documentTitle(editor: Editor) {
+  const { documentName } = useDocumentSettings.getState();
+  if (documentName.trim()) return documentName.trim();
   let title = "";
   editor.state.doc.descendants((node) => {
     if (title) return false;

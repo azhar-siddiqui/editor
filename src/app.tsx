@@ -8,6 +8,7 @@ import { TopNav } from "@/components/top-nav";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { Dock } from "@/components/dock/dock";
+import { DocumentName } from "@/features/editor/document-name";
 import { useNavigation, useNavigationShortcuts } from "@/hooks/use-navigation";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 
@@ -28,8 +29,8 @@ export function App() {
         layout.frame === "sidebar" && !fullWindow ? "bg-sidebar" : "bg-background",
       )}
     >
-      {/* The Editor page would read "Editor / Editor", so it falls back to the bar's default. */}
-      <TitleBar subtitle={current?.title === "Editor" ? undefined : current?.title} />
+      {/* The Editor page shows the document's name, which can be renamed in place. */}
+      <TitleBar subtitle={current?.title === "Editor" ? <DocumentName /> : current?.title} />
       {layout.id === "topnav" && !fullWindow && <TopNav />}
       <SidebarProvider
         // Rail layout keeps the sidebar collapsed to icons; others remember the user's choice.

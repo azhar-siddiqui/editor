@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "cn";
 import {
   IconFileText,
@@ -32,7 +32,8 @@ import { onWindowBarMouseDown, TrafficLightInset, WindowActions } from "./window
 
 type TitleBarProps = {
   title?: string;
-  subtitle?: string;
+  /** Text, or a control such as the editor's rename field. */
+  subtitle?: ReactNode;
 };
 
 export function TitleBar({ title = "Editor", subtitle = "Untitled document" }: TitleBarProps) {
@@ -77,7 +78,11 @@ export function TitleBar({ title = "Editor", subtitle = "Untitled document" }: T
             {subtitle && (
               <>
                 <span className="text-muted-foreground/50">/</span>
-                <span className="truncate text-sm text-muted-foreground">{subtitle}</span>
+                {typeof subtitle === "string" ? (
+                  <span className="truncate text-sm text-muted-foreground">{subtitle}</span>
+                ) : (
+                  subtitle
+                )}
               </>
             )}
           </div>
