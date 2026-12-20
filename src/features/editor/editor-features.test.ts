@@ -32,8 +32,10 @@ const SETUP = {
   title: "T",
   width: 816,
   height: 1056,
-  marginX: 96,
-  marginY: 96,
+  marginTop: 96,
+  marginBottom: 96,
+  marginLeft: 96,
+  marginRight: 96,
   landscape: false,
   headingColor: "#222222",
   headingFont: "Inter",
@@ -205,8 +207,10 @@ describe("word round trip", () => {
       title: "T",
       width: 816,
       height: 1056,
-      marginX: 96,
-      marginY: 96,
+      marginTop: 96,
+      marginBottom: 96,
+      marginLeft: 96,
+      marginRight: 96,
       landscape: false,
       headingColor: "#222222",
       headingFont: "Inter",
@@ -270,6 +274,21 @@ describe("word round trip", () => {
     // The field in the text becomes a PAGE field.
     expect(documentXml).toContain("PAGE");
     expect(xml(/^word\/settings\.xml$/)).toContain("evenAndOddHeaders");
+  });
+
+  it("exports the page, text and accent colors", async () => {
+    const blob = await exportDocx({
+      ...SETUP,
+      doc: make("<p>Hi</p>").getJSON(),
+      pageColor: "#fff8e1",
+      textColor: "#333333",
+      accentColor: "#0055aa",
+    });
+    const files = unzipSync(new Uint8Array(await blob.arrayBuffer()));
+    expect(strFromU8(files["word/document.xml"]!)).toMatch(/<w:background[^>]*fff8e1/i);
+    const styles = strFromU8(files["word/styles.xml"]!);
+    expect(styles).toMatch(/w:color w:val="333333"/i);
+    expect(styles).toMatch(/w:color w:val="0055aa"/i);
   });
 
   it("exports a landscape section between portrait pages", async () => {

@@ -69,7 +69,7 @@ export function usePageLayout(editor: Editor, page: PageGeometry): PageLayout {
     selectionPages: [1, 1],
     width: page.width,
   });
-  const { orientation: first, marginY } = page;
+  const { orientation: first, marginTop, marginBottom } = page;
   const { width: portraitWidth, height: portraitHeight } = page.sizes.portrait;
 
   useEffect(() => {
@@ -170,7 +170,7 @@ export function usePageLayout(editor: Editor, page: PageGeometry): PageLayout {
         const flowTop = top + shift;
         const index = pageAt(flowTop);
         const sheet = pages[index]!;
-        const available = sheet.height - marginY * 2;
+        const available = sheet.height - marginTop - marginBottom;
         const pageStart = sheet.top;
         const pageEnd = pageStart + available;
 
@@ -297,7 +297,7 @@ export function usePageLayout(editor: Editor, page: PageGeometry): PageLayout {
         );
       }
     };
-  }, [editor, first, marginY, portraitWidth, portraitHeight]);
+  }, [editor, first, marginTop, marginBottom, portraitWidth, portraitHeight]);
 
   return layout;
 }

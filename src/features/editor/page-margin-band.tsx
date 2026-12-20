@@ -12,16 +12,19 @@ export function PageMarginBand({
   page,
   pages,
   settings,
-  marginX,
-  marginY,
+  height,
+  marginLeft,
+  marginRight,
 }: {
   line: MarginLine;
   band: "header" | "footer";
   page: number;
   pages: number;
   settings: HeaderFooterSettings;
-  marginX: number;
-  marginY: number;
+  /** The top margin for a header, the bottom margin for a footer. */
+  height: number;
+  marginLeft: number;
+  marginRight: number;
 }) {
   return (
     <div
@@ -29,7 +32,7 @@ export function PageMarginBand({
         "doc-margin-band absolute inset-x-0 grid grid-cols-[1fr_auto_1fr] items-center gap-4 text-xs text-muted-foreground",
         band === "header" ? "top-0" : "bottom-0",
       )}
-      style={{ height: marginY, paddingInline: marginX }}
+      style={{ height, paddingLeft: marginLeft, paddingRight: marginRight }}
     >
       {MARGIN_ALIGNMENTS.map((align) => (
         <span key={align} className={cn("min-w-0 truncate tabular-nums", ALIGN_CLASS[align])}>

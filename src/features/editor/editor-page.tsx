@@ -191,7 +191,12 @@ function DocumentEditor({
             <ResizableHandle withHandle />
             <ResizablePanel id="properties" defaultSize={288} minSize={240} maxSize={480}>
               <aside aria-label="Properties" className="h-full bg-background">
-                <PropertiesPanel editor={editor} snapshot={snapshot} savedAt={savedAt} />
+                <PropertiesPanel
+                  editor={editor}
+                  snapshot={snapshot}
+                  savedAt={savedAt}
+                  orientation={orientation}
+                />
               </aside>
             </ResizablePanel>
           </>
@@ -305,7 +310,7 @@ function DocumentCanvas({
                   <div
                     key={sheet.top}
                     aria-hidden
-                    className="absolute rounded-sm border border-border bg-card shadow-sm"
+                    className="absolute rounded-sm border border-border bg-(--doc-page-color) shadow-sm"
                     style={{
                       top: sheet.top,
                       left: (width - sheet.width) / 2,
@@ -320,8 +325,9 @@ function DocumentCanvas({
                         page={index + 1}
                         pages={pages.length}
                         settings={headerFooter}
-                        marginX={page.marginX}
-                        marginY={page.marginY}
+                        height={page.marginTop}
+                        marginLeft={page.marginLeft}
+                        marginRight={page.marginRight}
                       />
                     )}
                     {footer && (
@@ -331,8 +337,9 @@ function DocumentCanvas({
                         page={index + 1}
                         pages={pages.length}
                         settings={headerFooter}
-                        marginX={page.marginX}
-                        marginY={page.marginY}
+                        height={page.marginBottom}
+                        marginLeft={page.marginLeft}
+                        marginRight={page.marginRight}
                       />
                     )}
                   </div>
@@ -342,7 +349,10 @@ function DocumentCanvas({
               <EditorContent
                 editor={editor}
                 className="relative flex flex-col"
-                style={{ padding: `${page.marginY}px ${page.marginX}px`, minHeight: totalHeight }}
+                style={{
+                  padding: `${page.marginTop}px ${page.marginRight}px ${page.marginBottom}px ${page.marginLeft}px`,
+                  minHeight: totalHeight,
+                }}
               />
             </div>
           </div>

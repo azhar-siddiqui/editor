@@ -21,6 +21,14 @@ export interface CustomPageSize {
   heightMm: number;
 }
 
+/** Page margins in millimetres. */
+export interface PageMargins {
+  topMm: number;
+  bottomMm: number;
+  leftMm: number;
+  rightMm: number;
+}
+
 export type RibbonTab = "home" | "insert" | "design" | "layout" | "view";
 
 interface DocumentSettings extends HeaderFooterSettings {
@@ -35,6 +43,13 @@ interface DocumentSettings extends HeaderFooterSettings {
   customPageSize: CustomPageSize;
   orientation: Orientation;
   margins: PageMarginId;
+  /** The margins Custom margins… set, used when margins is "custom". */
+  customMargins: PageMargins;
+  /** Colors (properties panel): CSS colors, or null for the theme's own. */
+  pageColor: string | null;
+  textColor: string | null;
+  /** Headings and links. */
+  accentColor: string | null;
   set: (patch: Partial<Omit<DocumentSettings, "set" | "zoomBy">>) => void;
   /** Steps through ZOOM_LEVELS: 1 zooms in, -1 zooms out. */
   zoomBy: (step: 1 | -1) => void;
@@ -54,6 +69,10 @@ export const useDocumentSettings = create<DocumentSettings>()(
       customPageSize: { widthMm: 210, heightMm: 297 },
       orientation: "portrait",
       margins: "normal",
+      customMargins: { topMm: 25.4, bottomMm: 25.4, leftMm: 25.4, rightMm: 25.4 },
+      pageColor: null,
+      textColor: null,
+      accentColor: null,
       headerText: "",
       headerAlign: "left",
       footerText: "",
@@ -89,28 +108,47 @@ export function usePageGeometry() {
   const pageSize = useDocumentSettings((s) => s.pageSize);
   const orientation = useDocumentSettings((s) => s.orientation);
   const marginsId = useDocumentSettings((s) => s.margins);
-
   const customPageSize = useDocumentSettings((s) => s.customPageSize);
+  const customMargins = useDocumentSettings((s) => s.customMargins);
 
   const size = resolvePageSize(pageSize, customPageSize);
   const width = mmToPx(size.widthMm);
   const height = mmToPx(size.heightMm);
-  const margins = PAGE_MARGINS.find((m) => m.id === marginsId) ?? PAGE_MARGINS[1];
   const sizes: Record<Orientation, { width: number; height: number }> = {
     portrait: { width, height },
     landscape: { width: height, height: width },
   };
-  // On small pages (A6, envelopes) wide margins would leave no room for text: keep each margin
-  // within 30% of the page's shorter side.
-  const limit = Math.round(Math.min(width, height) * 0.3);
 
   return {
     ...sizes[orientation],
     orientation,
     sizes,
-    marginX: Math.min(margins.x, limit),
-    marginY: Math.min(margins.y, limit),
+    ...marginsPx(resolveMargins(marginsId, customMargins), width, height),
   };
+}
+
+/**
+ * Margins in CSS px for a page of `width` × `height` px. On small pages (A6, envelopes) wide
+ * margins would leave no room for text: each margin is kept within 30% of the shorter side.
+ */
+export function marginsPx(margins: PageMargins, width: number, height: number) {
+  const limit = Math.round(Math.min(width, height) * 0.3);
+  const px = (mm: number) => Math.min(mmToPx(mm), limit);
+  return {
+    marginTop: px(margins.topMm),
+    marginBottom: px(margins.bottomMm),
+    marginLeft: px(margins.leftMm),
+    marginRight: px(margins.rightMm),
+  };
+}
+
+/** The margins for a margins setting: a preset, or the custom margins (in millimetres). */
+export function resolveMargins(
+  id: PageMarginId,
+  custom: PageMargins,
+): PageMargins & { label: string } {
+  if (id === "custom") return { label: "Custom", ...custom };
+  return PAGE_MARGINS.find((m) => m.id === id) ?? PAGE_MARGINS[1];
 }
 
 export type PageGeometry = ReturnType<typeof usePageGeometry>;
@@ -124,15 +162,24 @@ export function resolvePageSize(
   return PAGE_SIZES.find((p) => p.id === id) ?? PAGE_SIZES[0];
 }
 
-/** CSS variables for the Design tab's theme and spacing, set on the page (and the printout). */
+/**
+ * CSS variables for the Design tab's theme and spacing and the panel's colors, set on the page
+ * (and the printout). An accent color replaces the theme's heading color.
+ */
 export function useDocumentVariables(): Record<string, string> {
   const themeId = useDocumentSettings((s) => s.themeId);
   const spacingId = useDocumentSettings((s) => s.paragraphSpacing);
+  const pageColor = useDocumentSettings((s) => s.pageColor);
+  const textColor = useDocumentSettings((s) => s.textColor);
+  const accentColor = useDocumentSettings((s) => s.accentColor);
   const theme = DOCUMENT_THEMES.find((t) => t.id === themeId) ?? DOCUMENT_THEMES[0];
   const spacing = PARAGRAPH_SPACINGS.find((s) => s.id === spacingId) ?? PARAGRAPH_SPACINGS[1];
 
   return {
-    "--doc-heading-color": theme?.headingColor ?? "var(--foreground)",
+    "--doc-heading-color": accentColor ?? theme?.headingColor ?? "var(--foreground)",
+    "--doc-accent-color": accentColor ?? "var(--primary)",
+    "--doc-text-color": textColor ?? "var(--card-foreground)",
+    "--doc-page-color": pageColor ?? "var(--card)",
     "--doc-heading-font": theme?.headingFont ?? "inherit",
     "--doc-body-font": theme?.bodyFont ?? "inherit",
     "--doc-paragraph-spacing": spacing.value,

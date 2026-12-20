@@ -25,8 +25,10 @@ export interface PrintSetup {
   /** The first section's orientation, and the page size in each orientation. */
   orientation: Orientation;
   sizes: Record<Orientation, { width: number; height: number }>;
-  marginX: number;
-  marginY: number;
+  marginTop: number;
+  marginBottom: number;
+  marginLeft: number;
+  marginRight: number;
   /** Design tab variables: --doc-heading-color, --doc-body-font, … */
   variables: Record<string, string>;
   /** Insert › Header & footer for each kind of page; null where a band is empty. */
@@ -70,7 +72,7 @@ function marginBoxes({ header, footer }: MarginBands["odd"], style: PageNumberSt
 
 function pageRules(setup: PrintSetup) {
   const { margins, pageNumberStyle: style } = setup;
-  const size = `size: ${setup.width}px ${setup.height}px; margin: ${setup.marginY}px ${setup.marginX}px;`;
+  const size = `size: ${setup.width}px ${setup.height}px; margin: ${setup.marginTop}px ${setup.marginRight}px ${setup.marginBottom}px ${setup.marginLeft}px;`;
   // The first page is a right-hand (odd) page; :left pages are the even ones.
   return [
     `@page { ${size} ${marginBoxes(margins.odd, style)} }`,
@@ -126,6 +128,10 @@ export function preparePrint(setup: PrintSetup) {
 
   root.replaceChildren(page, content);
   for (const [name, value] of Object.entries(setup.variables)) root.style.setProperty(name, value);
+  // The page color goes on <html>, whose background fills the whole sheet (editor.css).
+  const pageColor = setup.variables["--doc-page-color"];
+  if (pageColor) document.documentElement.style.setProperty("--doc-print-page-color", pageColor);
+  else document.documentElement.style.removeProperty("--doc-print-page-color");
 }
 
 /** Opens the system print dialog for the document. */

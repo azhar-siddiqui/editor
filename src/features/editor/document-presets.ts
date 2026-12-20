@@ -44,6 +44,16 @@ export const HIGHLIGHT_COLORS: ColorOption[] = [
   { label: "Brand", value: "color-mix(in oklch, var(--primary) 25%, transparent)" },
 ];
 
+/** Page colors (properties panel › Colors): light tints of the card, so text stays readable. */
+export const PAGE_COLORS: ColorOption[] = [
+  { label: "Brand", value: "color-mix(in oklab, var(--primary) 12%, var(--card))" },
+  { label: "Orange", value: "color-mix(in oklab, var(--warning) 20%, var(--card))" },
+  { label: "Green", value: "color-mix(in oklab, var(--success) 16%, var(--card))" },
+  { label: "Blue", value: "color-mix(in oklab, var(--info) 16%, var(--card))" },
+  { label: "Red", value: "color-mix(in oklab, var(--destructive) 12%, var(--card))" },
+  { label: "Gray", value: "var(--muted)" },
+];
+
 /** Paragraph styles shown in the Home tab gallery and the properties panel. */
 export type StyleId =
   | "normal"
@@ -292,14 +302,51 @@ export const CUSTOM_PAGE_SIZE_MM = { min: 50, max: 1000 };
 /** Millimetres to CSS px (96 per inch), rounded to whole pixels. */
 export const mmToPx = (mm: number) => Math.round((mm / 25.4) * 96);
 
+/** Margin presets, as Word lists them, in millimetres. */
 export const PAGE_MARGINS = [
-  { id: "narrow", label: "Narrow", detail: "1.27 cm all sides", x: 48, y: 48 },
-  { id: "normal", label: "Normal", detail: "2.54 cm all sides", x: 96, y: 96 },
-  { id: "moderate", label: "Moderate", detail: "1.91 cm sides", x: 72, y: 96 },
-  { id: "wide", label: "Wide", detail: "5.08 cm sides", x: 192, y: 96 },
+  {
+    id: "narrow",
+    label: "Narrow",
+    detail: "1.27 cm all sides",
+    topMm: 12.7,
+    bottomMm: 12.7,
+    leftMm: 12.7,
+    rightMm: 12.7,
+  },
+  {
+    id: "normal",
+    label: "Normal",
+    detail: "2.54 cm all sides",
+    topMm: 25.4,
+    bottomMm: 25.4,
+    leftMm: 25.4,
+    rightMm: 25.4,
+  },
+  {
+    id: "moderate",
+    label: "Moderate",
+    detail: "1.91 cm sides",
+    topMm: 25.4,
+    bottomMm: 25.4,
+    leftMm: 19.05,
+    rightMm: 19.05,
+  },
+  {
+    id: "wide",
+    label: "Wide",
+    detail: "5.08 cm sides",
+    topMm: 25.4,
+    bottomMm: 25.4,
+    leftMm: 50.8,
+    rightMm: 50.8,
+  },
 ] as const;
 
-export type PageMarginId = (typeof PAGE_MARGINS)[number]["id"];
+/** A preset, or "custom" for the margins set in Custom margins… */
+export type PageMarginId = (typeof PAGE_MARGINS)[number]["id"] | "custom";
+
+/** Limits for Custom margins…, in millimetres. */
+export const CUSTOM_MARGIN_MM = { min: 0, max: 100 };
 
 export type Orientation = "portrait" | "landscape";
 

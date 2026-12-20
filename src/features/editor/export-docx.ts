@@ -57,14 +57,20 @@ export interface DocxSetup {
   /** Page size and margins in CSS pixels; orientation-aware like usePageGeometry. */
   width: number;
   height: number;
-  marginX: number;
-  marginY: number;
+  marginTop: number;
+  marginBottom: number;
+  marginLeft: number;
+  marginRight: number;
   landscape: boolean;
   headingColor: string;
   headingFont: string;
   bodyFont: string;
   /** Space between paragraphs, in em (from the Design tab). */
   paragraphSpacingEm: number;
+  /** Properties panel › Colors; left out or null for none. The accent colors links. */
+  pageColor?: string | null;
+  textColor?: string | null;
+  accentColor?: string | null;
   /** Insert › Header & footer and page numbers; left out for none. */
   headerFooter?: {
     margins: MarginBands;
@@ -793,7 +799,7 @@ export async function exportDocx(setup: DocxSetup): Promise<Blob> {
   // A section break at the very start leaves nothing before it.
   if (groups.length > 1 && groups[0]!.content.length === 0) groups.shift();
   const widthOf = (landscape: boolean) =>
-    (landscape ? portrait.height : portrait.width) - setup.marginX * 2;
+    (landscape ? portrait.height : portrait.width) - setup.marginLeft - setup.marginRight;
 
   const ctx: Context = {
     images,
@@ -837,11 +843,16 @@ export async function exportDocx(setup: DocxSetup): Promise<Blob> {
   const document = new Document({
     title: setup.title,
     ...(headerFooter?.oddEven && { evenAndOddHeaderAndFooters: true }),
+    ...(setup.pageColor && { background: { color: hexColor(setup.pageColor) } }),
     creator: "Editor",
     styles: {
       default: {
         document: {
-          run: { font: fontName(setup.bodyFont), size: halfPoints(BODY_SIZE_PX), color: "27272A" },
+          run: {
+            font: fontName(setup.bodyFont),
+            size: halfPoints(BODY_SIZE_PX),
+            color: setup.textColor ? hexColor(setup.textColor) : "27272A",
+          },
           paragraph: { spacing: { after, line: 360 } },
         },
         heading1: {
@@ -856,7 +867,9 @@ export async function exportDocx(setup: DocxSetup): Promise<Blob> {
           run: { font: headingFont, size: halfPoints(19), bold: true, color: headingColor },
           paragraph: { spacing: { before: twips(16), after } },
         },
-        hyperlink: { run: { color: hexColor("var(--primary)"), underline: {} } },
+        hyperlink: {
+          run: { color: hexColor(setup.accentColor ?? "var(--primary)"), underline: {} },
+        },
       },
       paragraphStyles: [
         {
@@ -950,13 +963,13 @@ export async function exportDocx(setup: DocxSetup): Promise<Blob> {
               orientation: group.landscape ? PageOrientation.LANDSCAPE : PageOrientation.PORTRAIT,
             },
             margin: {
-              top: twips(setup.marginY),
-              bottom: twips(setup.marginY),
-              left: twips(setup.marginX),
-              right: twips(setup.marginX),
+              top: twips(setup.marginTop),
+              bottom: twips(setup.marginBottom),
+              left: twips(setup.marginLeft),
+              right: twips(setup.marginRight),
               // Center the header and footer in the margin, as on screen.
-              header: twips(setup.marginY / 2 - 8),
-              footer: twips(setup.marginY / 2 - 8),
+              header: twips(Math.max(setup.marginTop / 2 - 8, 0)),
+              footer: twips(Math.max(setup.marginBottom / 2 - 8, 0)),
             },
             // Numbering starts in the first section and runs on through the others.
             ...(headerFooter && {

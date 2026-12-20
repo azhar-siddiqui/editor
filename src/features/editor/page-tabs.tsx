@@ -1,5 +1,4 @@
 import {
-  IconBoxMargin,
   IconFileHorizontal,
   IconLayoutBottombar,
   IconLayoutSidebarRight,
@@ -26,12 +25,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatPercent } from "@/lib/format";
 
-import {
-  DOCUMENT_THEMES,
-  PAGE_MARGINS,
-  PARAGRAPH_SPACINGS,
-  type Orientation,
-} from "./document-presets";
+import { DOCUMENT_THEMES, PARAGRAPH_SPACINGS, type Orientation } from "./document-presets";
 import {
   LargeButton,
   MENU_TRIGGER_CLASS,
@@ -40,6 +34,7 @@ import {
   RibbonRow,
   ShortcutKeys,
 } from "./ribbon-controls";
+import { PageMarginsMenu } from "./page-margins-menu";
 import { PageSizeMenu } from "./page-size-menu";
 import type { PageOrientation } from "./use-page-orientation";
 import { useDocumentSettings } from "./use-document-settings";
@@ -214,19 +209,10 @@ function OrientationMenu({ orientation }: { orientation: PageOrientation }) {
 }
 
 export function LayoutTab({ orientation }: { orientation: PageOrientation }) {
-  const margins = useDocumentSettings((s) => s.margins);
-  const set = useDocumentSettings((s) => s.set);
-
   return (
     <RibbonGroup label="Page setup">
       <RibbonRow>
-        <ChoiceMenu
-          label="Margins"
-          icon={IconBoxMargin}
-          value={margins}
-          options={PAGE_MARGINS}
-          onChange={(next) => set({ margins: next })}
-        />
+        <PageMarginsMenu />
         <PageSizeMenu />
         <OrientationMenu orientation={orientation} />
       </RibbonRow>

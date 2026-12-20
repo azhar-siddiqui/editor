@@ -110,8 +110,8 @@ export function PageSizeMenu() {
 
 const { min, max } = CUSTOM_PAGE_SIZE_MM;
 
-/** A length typed in centimetres, or null when it is out of range. */
-function parseCentimetres(value: string) {
+/** A page length typed in centimetres, or null when it is out of range. */
+export function parsePageCentimetres(value: string) {
   const mm = Number(value.replace(",", ".")) * 10;
   return Number.isFinite(mm) && mm >= min && mm <= max ? mm : null;
 }
@@ -126,8 +126,8 @@ function CustomSizeForm({ onDone }: { onDone: () => void }) {
     pageSize === "custom" ? custom : (PAGE_SIZES.find((p) => p.id === pageSize) ?? custom);
   const [width, setWidth] = useState(String(start.widthMm / 10));
   const [height, setHeight] = useState(String(start.heightMm / 10));
-  const widthMm = parseCentimetres(width);
-  const heightMm = parseCentimetres(height);
+  const widthMm = parsePageCentimetres(width);
+  const heightMm = parsePageCentimetres(height);
   const error = `Enter a size from ${formatMeasure(min / 10)} to ${formatMeasure(max / 10)} cm.`;
 
   const apply = (event: FormEvent) => {

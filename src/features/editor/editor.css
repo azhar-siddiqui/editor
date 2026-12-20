@@ -1,6 +1,7 @@
 /*
  * Typography for the document page. The page sets these variables from the Design tab:
  *   --doc-heading-color, --doc-heading-font, --doc-body-font, --doc-paragraph-spacing
+ * and from the properties panel's colors: --doc-text-color, --doc-accent-color, --doc-page-color
  * Colors are app tokens, so the page follows light and dark themes.
  */
 
@@ -12,7 +13,7 @@
   font-family: var(--doc-body-font);
   font-size: 1rem;
   line-height: 1.5;
-  color: var(--card-foreground);
+  color: var(--doc-text-color, var(--card-foreground));
   outline: none;
   overflow-wrap: break-word;
   caret-color: var(--primary);
@@ -130,7 +131,7 @@
 
 /* Inline marks. */
 .doc-content a {
-  color: var(--primary);
+  color: var(--doc-accent-color, var(--primary));
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
@@ -566,6 +567,13 @@
     height: auto !important;
     overflow: visible !important;
     background: none !important;
+  }
+
+  /* The page color fills each sheet, margins included (set by preparePrint). */
+  html {
+    background: var(--doc-print-page-color, none) !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 
   body > :not(#doc-print-root) {
