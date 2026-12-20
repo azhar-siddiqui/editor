@@ -26,6 +26,24 @@ type BlockStyle = Exclude<StyleId, "normal" | "heading-1" | "heading-2" | "headi
 
 const MAX_INDENT = 8;
 
+/**
+ * Paragraph spacing, like Word's: line spacing as a multiple ("1.15") or exact ("24px"), and
+ * space before/after in px. null keeps the document's default.
+ */
+export interface BlockSpacing {
+  lineSpacing: string | null;
+  spacingBefore: number | null;
+  spacingAfter: number | null;
+}
+
+const LINE_SPACING = /^\d+(\.\d+)?(px)?$/;
+
+/** A px length from inline CSS ("12px" → 12), or null for anything else. */
+function parsePx(value: string) {
+  const match = /^(\d+(?:\.\d+)?)px$/.exec(value.trim());
+  return match ? Number(match[1]) : null;
+}
+
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
     documentStyles: {
@@ -40,6 +58,8 @@ declare module "@tiptap/core" {
       setNumbering: (format: NumberingId | null) => ReturnType;
       /** Like setNumbering, for the bulleted list and its bullet library. */
       setBullet: (bullet: BulletId | null) => ReturnType;
+      /** Line spacing and space before/after for the selected paragraphs and headings. */
+      setBlockSpacing: (spacing: Partial<BlockSpacing>) => ReturnType;
     };
   }
 }
@@ -72,6 +92,37 @@ const DocumentStyles = Extension.create({
             parseHTML: (element) => Number(element.getAttribute("data-indent")) || 0,
             renderHTML: (attributes) =>
               attributes.indent ? { "data-indent": String(attributes.indent as number) } : {},
+          },
+          lineSpacing: {
+            default: null,
+            parseHTML: (element) => {
+              const value = element.style.lineHeight.trim();
+              return LINE_SPACING.test(value) ? value : null;
+            },
+            renderHTML: (attributes) => {
+              const value = attributes.lineSpacing as string | null;
+              return value && LINE_SPACING.test(value) ? { style: `line-height: ${value}` } : {};
+            },
+          },
+          spacingBefore: {
+            default: null,
+            parseHTML: (element) => parsePx(element.style.marginTop),
+            renderHTML: (attributes) => {
+              const value = attributes.spacingBefore as number | null;
+              return typeof value === "number" ? { style: `margin-top: ${value}px` } : {};
+            },
+          },
+          spacingAfter: {
+            default: null,
+            parseHTML: (element) => parsePx(element.style.marginBottom),
+            // data-spacing-after lets editor.css drop the next block's default space, so "After"
+            // sets the gap below (see editor.css).
+            renderHTML: (attributes) => {
+              const value = attributes.spacingAfter as number | null;
+              return typeof value === "number"
+                ? { style: `margin-bottom: ${value}px`, "data-spacing-after": "" }
+                : {};
+            },
           },
         },
       },
@@ -180,6 +231,18 @@ const DocumentStyles = Extension.create({
             .run();
         },
 
+      setBlockSpacing:
+        (spacing) =>
+        ({ chain }) => {
+          const next = chain()
+            .updateAttributes("paragraph", spacing)
+            .updateAttributes("heading", spacing);
+          // Older documents kept line height on the text; clear it so the paragraph's wins.
+          if ("lineSpacing" in spacing) next.unsetLineHeight();
+          next.run();
+          return true;
+        },
+
       setBullet:
         (bullet) =>
         ({ editor, chain }) => {
@@ -272,6 +335,19 @@ const ThemedColor = Color.extend({
 export function getNumbering(editor: Editor): NumberingId | null {
   const attrs = outermostListAttrs(editor, "orderedList");
   return attrs ? ((attrs.numbering as NumberingId | null) ?? "decimal") : null;
+}
+
+/** The spacing of the paragraph or heading at the cursor. */
+export function getBlockSpacing(editor: Editor): BlockSpacing {
+  const attrs = editor.isActive("heading")
+    ? editor.getAttributes("heading")
+    : editor.getAttributes("paragraph");
+  const legacy = editor.getAttributes("textStyle").lineHeight as string | undefined;
+  return {
+    lineSpacing: (attrs.lineSpacing as string | null | undefined) ?? legacy ?? null,
+    spacingBefore: (attrs.spacingBefore as number | null | undefined) ?? null,
+    spacingAfter: (attrs.spacingAfter as number | null | undefined) ?? null,
+  };
 }
 
 /** The bullet of the bulleted list around the cursor, or null outside one. */

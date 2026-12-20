@@ -149,6 +149,7 @@ const LINE_HEIGHT_ITEMS = [
   ...LINE_HEIGHTS.map((height) => ({ label: height, value: height })),
 ];
 
+/** Line spacing of the selected paragraphs; a custom value from the ribbon shows as its own item. */
 export function LineHeightSelect({
   editor,
   value,
@@ -158,21 +159,28 @@ export function LineHeightSelect({
   value: string | null;
   className?: string;
 }) {
+  const items =
+    value && !LINE_HEIGHT_ITEMS.some((item) => item.value === value)
+      ? [...LINE_HEIGHT_ITEMS, { label: value, value }]
+      : LINE_HEIGHT_ITEMS;
+
   return (
     <Select
-      items={LINE_HEIGHT_ITEMS}
+      items={items}
       value={value ?? DEFAULT}
       onValueChange={(next) => {
-        const chain = editor.chain().focus();
-        if (!next || next === DEFAULT) chain.unsetLineHeight().run();
-        else chain.setLineHeight(next).run();
+        editor
+          .chain()
+          .focus()
+          .setBlockSpacing({ lineSpacing: !next || next === DEFAULT ? null : next })
+          .run();
       }}
     >
-      <SelectTrigger aria-label="Line height" size="sm" className={className}>
+      <SelectTrigger aria-label="Line spacing" size="sm" className={className}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {LINE_HEIGHT_ITEMS.map((item) => (
+        {items.map((item) => (
           <SelectItem key={item.value} value={item.value} className="tabular-nums">
             {item.label}
           </SelectItem>

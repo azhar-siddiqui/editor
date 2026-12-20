@@ -7,6 +7,7 @@ import {
   HeadingLevel,
   ImageRun,
   LevelFormat,
+  LineRuleType,
   Packer,
   PageBreak,
   PageOrientation,
@@ -338,17 +339,33 @@ function blockOptions(node: JSONContent): Partial<IParagraphOptions> {
     justify: AlignmentType.JUSTIFIED,
   }[attrs.textAlign as string];
 
-  // Line height is a text style in the editor and a paragraph setting in Word.
-  const lineHeight = node.content
-    ?.flatMap((c) => c.marks ?? [])
-    .map((m) => Number.parseFloat((m.attrs?.lineHeight as string | null) ?? ""))
-    .find((value) => value > 0);
+  // Line spacing is a paragraph setting; older documents kept it on the text instead.
+  const lineSpacing =
+    (attrs.lineSpacing as string | null | undefined) ??
+    node.content
+      ?.flatMap((c) => c.marks ?? [])
+      .map((m) => m.attrs?.lineHeight as string | null | undefined)
+      .find((value) => value && Number.parseFloat(value) > 0);
+  const lineValue = Number.parseFloat(lineSpacing ?? "");
+  const line =
+    lineValue > 0
+      ? lineSpacing?.endsWith("px")
+        ? { line: twips(lineValue), lineRule: LineRuleType.EXACT }
+        : { line: Math.round(lineValue * 240) }
+      : {};
+  const before = attrs.spacingBefore as number | null | undefined;
+  const after = attrs.spacingAfter as number | null | undefined;
+  const spacing = {
+    ...line,
+    ...(typeof before === "number" && { before: twips(before) }),
+    ...(typeof after === "number" && { after: twips(after) }),
+  };
 
   const indent = (attrs.indent as number | undefined) ?? 0;
   return {
     ...(align && { alignment: align }),
     ...(indent > 0 && { indent: { left: twips(indent * INDENT_PX) } }),
-    ...(lineHeight && { spacing: { line: Math.round(lineHeight * 240) } }),
+    ...(Object.keys(spacing).length > 0 && { spacing }),
   };
 }
 

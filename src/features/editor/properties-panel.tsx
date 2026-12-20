@@ -153,8 +153,8 @@ function SelectionProperties({ editor, snapshot }: { editor: Editor; snapshot: E
           <FontSizeInput editor={editor} value={snapshot.fontSize} className="h-8 w-full" />
         </Field>
         <Field>
-          <FieldLabel>Line height</FieldLabel>
-          <LineHeightSelect editor={editor} value={snapshot.lineHeight} className="h-8 w-full" />
+          <FieldLabel>Line spacing</FieldLabel>
+          <LineHeightSelect editor={editor} value={snapshot.lineSpacing} className="h-8 w-full" />
         </Field>
       </PanelSection>
     </>

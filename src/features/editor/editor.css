@@ -46,6 +46,12 @@
   margin-top: 0;
 }
 
+/* A paragraph's own "space after" replaces the default gap above the next block (which can
+   still set its own "space before"; the larger one wins). */
+.doc-content > [data-spacing-after] + * {
+  margin-top: 0;
+}
+
 /* Paragraph styles from the gallery. */
 .doc-content p[data-style="no-spacing"] + *,
 .doc-content * + p[data-style="no-spacing"] {

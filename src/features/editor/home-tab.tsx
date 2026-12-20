@@ -34,7 +34,8 @@ import {
   ToolbarToggle,
 } from "./ribbon-controls";
 import { BulletPicker, NumberingPicker } from "./list-library";
-import { ColorMenu, FontFamilySelect, FontSizeInput, LineHeightSelect } from "./text-controls";
+import { SpacingMenu } from "./spacing-menu";
+import { ColorMenu, FontFamilySelect, FontSizeInput } from "./text-controls";
 import type { EditorSnapshot, TextAlignment } from "./use-editor-snapshot";
 
 const ALIGNMENTS = [
@@ -177,7 +178,7 @@ export function HomeTab({ editor, snapshot }: { editor: Editor; snapshot: Editor
               </Tooltip>
             ))}
           </ToggleGroup>
-          <LineHeightSelect editor={editor} value={snapshot.lineHeight} className="ml-1 w-24" />
+          <SpacingMenu editor={editor} spacing={snapshot} />
         </RibbonRow>
       </RibbonGroup>
 
