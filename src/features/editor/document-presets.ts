@@ -267,3 +267,38 @@ export type PageMarginId = (typeof PAGE_MARGINS)[number]["id"];
 export type Orientation = "portrait" | "landscape";
 
 export const ZOOM_LEVELS = [0.5, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 2];
+
+export const MARGIN_ALIGNMENTS = ["left", "center", "right"] as const;
+
+export type MarginAlign = (typeof MARGIN_ALIGNMENTS)[number];
+
+/** Where a page number sits in its header or footer. */
+export const PAGE_NUMBER_ALIGNS = [
+  { id: "left", label: "Left" },
+  { id: "center", label: "Center" },
+  { id: "right", label: "Right" },
+  { id: "outside", label: "Outside", detail: "Right on odd pages, left on even" },
+] as const;
+
+export type PageNumberAlignId = (typeof PAGE_NUMBER_ALIGNS)[number]["id"];
+
+export type PageNumberPositionId = "none" | `${"top" | "bottom"}-${PageNumberAlignId}`;
+
+export const PAGE_NUMBER_FORMATS = [
+  { id: "plain", label: "Plain number" },
+  { id: "page", label: "Page X" },
+  { id: "page-of", label: "Page X of Y" },
+] as const;
+
+export type PageNumberFormatId = (typeof PAGE_NUMBER_FORMATS)[number]["id"];
+
+/** Number styles for page numbers (Format page numbers…). */
+export const PAGE_NUMBER_STYLES = [
+  { id: "decimal", label: "1, 2, 3" },
+  { id: "lower-alpha", label: "a, b, c" },
+  { id: "upper-alpha", label: "A, B, C" },
+  { id: "lower-roman", label: "i, ii, iii" },
+  { id: "upper-roman", label: "I, II, III" },
+] as const;
+
+export type PageNumberStyleId = (typeof PAGE_NUMBER_STYLES)[number]["id"];

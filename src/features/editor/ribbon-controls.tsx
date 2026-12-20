@@ -1,4 +1,4 @@
-import type { Icon } from "@tabler/icons-react";
+import { IconChevronDown, type Icon } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import { cn } from "cn";
 
@@ -178,5 +178,22 @@ export function LargeButton({
       </TooltipTrigger>
       <TooltipLabel label={tooltip} shortcut={shortcut} />
     </Tooltip>
+  );
+}
+
+/** Classes for a tall ribbon button that opens a menu or popover. */
+export const MENU_TRIGGER_CLASS =
+  "h-auto min-w-16 flex-col gap-1 px-2 py-1.5 text-xs font-normal aria-expanded:bg-muted aria-pressed:bg-muted [&_svg]:size-5";
+
+/** The inside of a tall menu button: icon with a chevron, above the label. */
+export function MenuTriggerFace({ icon, label }: { icon: ReactNode; label: string }) {
+  return (
+    <>
+      <span className="flex items-center gap-0.5">
+        {icon}
+        <IconChevronDown className="size-3 text-muted-foreground" />
+      </span>
+      {label}
+    </>
   );
 }

@@ -6,6 +6,7 @@ import { pickFile, saveFile, toFileName, type FileType } from "@/lib/files";
 
 import { DOCUMENT_THEMES, PARAGRAPH_SPACINGS } from "./document-presets";
 import { exportDocx } from "./export-docx";
+import { hasDifferentFirstPage, hasOddEvenPages, marginBands } from "./header-footer";
 import { importDocx, type ImportedDocument } from "./import-docx";
 import { documentTitle } from "./use-document-print";
 import { useDocumentSettings, usePageGeometry } from "./use-document-settings";
@@ -49,6 +50,13 @@ export function useWordFiles(editor: Editor) {
         headingFont: theme?.headingFont ?? "Calibri",
         bodyFont: theme?.bodyFont ?? "Calibri",
         paragraphSpacingEm: Number.parseFloat(spacing.value),
+        headerFooter: {
+          margins: marginBands(settings),
+          oddEven: hasOddEvenPages(settings),
+          differentFirst: hasDifferentFirstPage(settings),
+          pageNumberStyle: settings.pageNumberStyle,
+          pageNumberStart: settings.pageNumberStart,
+        },
       });
       const saved = await saveFile(blob, toFileName(title), WORD_FILE);
       if (saved) toast.add({ title: "Word document saved", type: "success" });

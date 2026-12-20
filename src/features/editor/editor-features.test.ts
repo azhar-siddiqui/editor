@@ -17,6 +17,7 @@ vi.mock("mammoth", async (load) => {
 });
 
 import { exportDocx } from "./export-docx";
+import { marginBands, type HeaderFooterSettings } from "./header-footer";
 import {
   createExtensions,
   getBlockSpacing,
@@ -224,6 +225,51 @@ describe("word round trip", () => {
     expect(html).toMatch(/<table/);
     const back = make(html);
     expect(back.getText()).toContain("RedText");
+  });
+
+  it("exports the header, footer and page number fields", async () => {
+    const settings: HeaderFooterSettings = {
+      headerText: "Quarterly report",
+      headerAlign: "left",
+      footerText: "",
+      footerAlign: "left",
+      pageNumbers: "bottom-outside",
+      pageNumberFormat: "page-of",
+      numberFirstPage: false,
+      pageNumberStyle: "lower-roman",
+      pageNumberStart: 3,
+    };
+    const e = make("<p>See page </p>");
+    e.commands.focus("end");
+    e.commands.insertPageNumber("plain");
+    expect(e.getHTML()).toContain('data-type="page-number"');
+    const blob = await exportDocx({
+      ...SETUP,
+      doc: e.getJSON(),
+      headerFooter: {
+        margins: marginBands(settings),
+        oddEven: true,
+        differentFirst: true,
+        pageNumberStyle: "lower-roman",
+        pageNumberStart: 3,
+      },
+    });
+    const files = unzipSync(new Uint8Array(await blob.arrayBuffer()));
+    const xml = (pattern: RegExp) =>
+      Object.keys(files)
+        .filter((n) => pattern.test(n))
+        .map((n) => strFromU8(files[n]!))
+        .join("\n");
+    expect(xml(/^word\/header\d*\.xml$/)).toContain("Quarterly report");
+    expect(xml(/^word\/footer\d*\.xml$/)).toContain("NUMPAGES");
+    const documentXml = xml(/^word\/document\.xml$/);
+    expect(documentXml).toContain("<w:titlePg");
+    expect(documentXml).toMatch(/w:pgNumType[^>]*w:start="3"/);
+    expect(documentXml).toMatch(/w:pgNumType[^>]*lowerRoman/);
+    expect(documentXml).toContain('w:type="even"');
+    // The field in the text becomes a PAGE field.
+    expect(documentXml).toContain("PAGE");
+    expect(xml(/^word\/settings\.xml$/)).toContain("evenAndOddHeaders");
   });
 
   it("keeps plain table rows out of the header", async () => {

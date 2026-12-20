@@ -2,6 +2,8 @@ import { Extension, Node } from "@tiptap/core";
 import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
+import type { PageNumberFormatId } from "./document-presets";
+
 /**
  * Word-style pages on screen. The document is one flow of text; this plugin adds invisible
  * spacers (decorations, so the document itself never changes) that push any block which would
@@ -127,5 +129,68 @@ export const PageBreak = Node.create({
 
   addKeyboardShortcuts() {
     return { "Mod-Enter": () => this.editor.commands.setPageBreak() };
+  },
+});
+
+declare module "@tiptap/core" {
+  interface Commands<ReturnType> {
+    pageNumberField: {
+      /** Inserts the number of the page the cursor is on, kept up to date as text moves. */
+      insertPageNumber: (format: PageNumberFormatId) => ReturnType;
+    };
+  }
+}
+
+/** Marks a page number field in the editor and in its HTML; usePageLayout fills in its text. */
+export const PAGE_NUMBER_FIELD_SELECTOR = 'span[data-type="page-number"]';
+
+/**
+ * A page number in the text (Insert › Page number › Current position), like Word's PAGE field.
+ * The document stores only the format; the number shown depends on where the field lands.
+ */
+export const PageNumberField = Node.create({
+  name: "pageNumber",
+  group: "inline",
+  inline: true,
+  atom: true,
+  selectable: true,
+
+  addAttributes() {
+    return {
+      format: {
+        default: "plain" satisfies PageNumberFormatId,
+        parseHTML: (element) => element.getAttribute("data-format") ?? "plain",
+        renderHTML: (attributes: { format: string }) => ({ "data-format": attributes.format }),
+      },
+    };
+  },
+
+  parseHTML() {
+    return [{ tag: PAGE_NUMBER_FIELD_SELECTOR }];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return ["span", { ...HTMLAttributes, "data-type": "page-number" }, "#"];
+  },
+
+  addNodeView() {
+    return ({ node }) => {
+      const dom = document.createElement("span");
+      dom.dataset.type = "page-number";
+      dom.dataset.format = String(node.attrs.format);
+      dom.contentEditable = "false";
+      dom.textContent = "#";
+      // usePageLayout writes the number into the field; that isn't an edit to the document.
+      return { dom, ignoreMutation: () => true };
+    };
+  },
+
+  addCommands() {
+    return {
+      insertPageNumber:
+        (format) =>
+        ({ commands }) =>
+          commands.insertContent({ type: this.name, attrs: { format } }),
+    };
   },
 });

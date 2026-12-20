@@ -8,6 +8,10 @@
  * print sheet (needs the `core:webview:allow-print` capability); it returns a promise there.
  */
 
+import { MARGIN_ALIGNMENTS, type PageNumberStyleId } from "./document-presets";
+import type { MarginBands, MarginToken } from "./header-footer";
+import { PAGE_NUMBER_FIELD_SELECTOR } from "./page-layout";
+
 const ROOT_ID = "doc-print-root";
 
 export interface PrintSetup {
@@ -22,6 +26,56 @@ export interface PrintSetup {
   marginY: number;
   /** Design tab variables: --doc-heading-color, --doc-body-font, … */
   variables: Record<string, string>;
+  /** Insert › Header & footer for each kind of page; null where a band is empty. */
+  margins: MarginBands;
+  /** Odd and even pages differ ("Outside" page numbers). */
+  oddEven: boolean;
+  pageNumberStyle: PageNumberStyleId;
+  pageNumberStart: number;
+  /** The text each page number field in the document shows on screen, in document order. */
+  fieldLabels: string[];
+}
+
+/** A CSS `content` value for the tokens, with the page counters for page numbers. */
+function cssContent(tokens: MarginToken[], style: PageNumberStyleId) {
+  if (tokens.length === 0) return "none";
+  return tokens
+    .map((token) => {
+      if (typeof token === "string")
+        return `"${token.replace(/[\\"]/g, "\\$&").replace(/[\n\r]/g, " ")}"`;
+      return token.field === "page" ? `counter(page, ${style})` : "counter(pages)";
+    })
+    .join(" ");
+}
+
+/**
+ * The header and footer as @page margin boxes, which repeat on every printed page and count the
+ * pages. Every box is set, empty ones to none, so the :first and :left rules fully replace the
+ * base rule's. Engines without margin box support (WebKit) print the page without them.
+ */
+function marginBoxes({ header, footer }: MarginBands["odd"], style: PageNumberStyleId) {
+  return (["top", "bottom"] as const)
+    .flatMap((edge) => {
+      const line = edge === "top" ? header : footer;
+      return MARGIN_ALIGNMENTS.map(
+        (align) =>
+          `@${edge}-${align} { content: ${cssContent(line?.[align] ?? [], style)}; font-size: 8pt; opacity: 0.7; }`,
+      );
+    })
+    .join(" ");
+}
+
+function pageRules(setup: PrintSetup) {
+  const { margins, pageNumberStyle: style } = setup;
+  const size = `size: ${setup.width}px ${setup.height}px; margin: ${setup.marginY}px ${setup.marginX}px;`;
+  // The first page is a right-hand (odd) page; :left pages are the even ones.
+  return [
+    `@page { ${size} ${marginBoxes(margins.odd, style)} }`,
+    setup.oddEven ? `@page :left { ${marginBoxes(margins.even, style)} }` : "",
+    // counter-set (not counter-reset, which Chrome restarts on the next page) numbers the
+    // first page from the start number.
+    `@page :first { counter-set: page ${setup.pageNumberStart}; ${marginBoxes(margins.first, style)} }`,
+  ].join("\n");
 }
 
 function printRoot() {
@@ -40,12 +94,15 @@ export function preparePrint(setup: PrintSetup) {
   const root = printRoot();
 
   const page = document.createElement("style");
-  page.textContent = `@page { size: ${setup.width}px ${setup.height}px; margin: ${setup.marginY}px ${setup.marginX}px; }`;
+  page.textContent = pageRules(setup);
 
   const content = document.createElement("div");
   content.className = "doc-content";
   // The HTML comes from the editor's own schema, so it holds only the nodes the editor allows.
   content.innerHTML = setup.html;
+  // Page number fields print the number they show on screen, where the pages match.
+  for (const [index, field] of content.querySelectorAll(PAGE_NUMBER_FIELD_SELECTOR).entries())
+    field.textContent = setup.fieldLabels[index] ?? "";
 
   root.replaceChildren(page, content);
   for (const [name, value] of Object.entries(setup.variables)) root.style.setProperty(name, value);

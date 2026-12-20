@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { useShallow } from "zustand/react/shallow";
 
 import {
   DOCUMENT_THEMES,
@@ -12,10 +13,11 @@ import {
   type PageSizeId,
   type ParagraphSpacingId,
 } from "./document-presets";
+import type { HeaderFooterSettings } from "./header-footer";
 
 export type RibbonTab = "home" | "insert" | "design" | "layout" | "view";
 
-interface DocumentSettings {
+interface DocumentSettings extends HeaderFooterSettings {
   ribbonTab: RibbonTab;
   panelOpen: boolean;
   statusBarVisible: boolean;
@@ -43,6 +45,15 @@ export const useDocumentSettings = create<DocumentSettings>()(
       pageSize: "a4",
       orientation: "portrait",
       margins: "normal",
+      headerText: "",
+      headerAlign: "left",
+      footerText: "",
+      footerAlign: "left",
+      pageNumbers: "none",
+      pageNumberFormat: "plain",
+      numberFirstPage: true,
+      pageNumberStyle: "decimal",
+      pageNumberStart: 1,
       set: (patch) => set(patch),
       zoomBy: (step) => {
         const { zoom } = get();
@@ -91,4 +102,21 @@ export function useDocumentVariables(): Record<string, string> {
     "--doc-body-font": theme?.bodyFont ?? "inherit",
     "--doc-paragraph-spacing": spacing.value,
   };
+}
+
+/** Header, footer and page number settings (Insert › Header & footer). */
+export function useHeaderFooter(): HeaderFooterSettings {
+  return useDocumentSettings(
+    useShallow((s) => ({
+      headerText: s.headerText,
+      headerAlign: s.headerAlign,
+      footerText: s.footerText,
+      footerAlign: s.footerAlign,
+      pageNumbers: s.pageNumbers,
+      pageNumberFormat: s.pageNumberFormat,
+      numberFirstPage: s.numberFirstPage,
+      pageNumberStyle: s.pageNumberStyle,
+      pageNumberStart: s.pageNumberStart,
+    })),
+  );
 }

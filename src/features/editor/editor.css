@@ -508,6 +508,11 @@
   outline-offset: 2px;
 }
 
+/* Header and footer text in the page margins (page-margin-band.tsx). */
+.doc-margin-band {
+  font-family: var(--doc-body-font);
+}
+
 /* Printing: only the print-only copy filled by print-document.ts is printed. */
 #doc-print-root {
   display: none;
@@ -551,5 +556,23 @@
 
   .doc-content a {
     color: inherit;
+  }
+}
+
+/* A page number field in the text (Insert › Page number › Current position). */
+.doc-content span[data-type="page-number"] {
+  border-radius: var(--radius-sm);
+  background: var(--muted);
+  padding-inline: 0.125em;
+}
+
+.doc-content span[data-type="page-number"].ProseMirror-selectednode {
+  outline: 2px solid var(--ring);
+}
+
+@media print {
+  .doc-content span[data-type="page-number"] {
+    background: none;
+    padding: 0;
   }
 }

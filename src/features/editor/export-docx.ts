@@ -4,18 +4,24 @@ import {
   BorderStyle,
   Document,
   ExternalHyperlink,
+  Footer,
+  Header,
   HeadingLevel,
+  NumberFormat,
   ImageRun,
   LevelFormat,
   LineRuleType,
   Packer,
   PageBreak,
+  PageNumber,
   PageOrientation,
   Paragraph,
   ShadingType,
+  Tab,
   Table,
   TableCell,
   TableRow,
+  TabStopType,
   TextRun,
   WidthType,
   type IParagraphOptions,
@@ -25,15 +31,24 @@ import {
 
 import {
   BULLET_FORMATS,
+  MARGIN_ALIGNMENTS,
   NUMBERING_FORMATS,
   type BulletId,
   type NumberingId,
+  type PageNumberFormatId,
+  type PageNumberStyleId,
 } from "./document-presets";
+import {
+  pageNumberTokens,
+  type MarginBands,
+  type MarginLine,
+  type MarginToken,
+} from "./header-footer";
 
 /**
  * Converts the editor's document to a Word file. Covers everything the editor can make: styles,
  * marks, colors, fonts, lists, checklists, tables, images, quotes, code, dividers, alignment,
- * indents, line spacing and the page setup.
+ * indents, line spacing, the page setup, and the header and footer.
  */
 
 export interface DocxSetup {
@@ -50,6 +65,16 @@ export interface DocxSetup {
   bodyFont: string;
   /** Space between paragraphs, in em (from the Design tab). */
   paragraphSpacingEm: number;
+  /** Insert › Header & footer and page numbers; left out for none. */
+  headerFooter?: {
+    margins: MarginBands;
+    /** Odd and even pages differ ("Outside" page numbers). */
+    oddEven: boolean;
+    /** The first page has its own header and footer (no page number on it). */
+    differentFirst: boolean;
+    pageNumberStyle: PageNumberStyleId;
+    pageNumberStart: number;
+  };
 }
 
 /** 1 CSS px = 15 twips (1/20 pt, 96 px per inch). */
@@ -404,6 +429,9 @@ function inlineChildren(node: JSONContent, ctx: Context) {
       );
     } else if (child.type === "hardBreak") {
       children.push(new TextRun({ break: 1 }));
+    } else if (child.type === "pageNumber") {
+      const format = (child.attrs?.format as PageNumberFormatId | undefined) ?? "plain";
+      children.push(...tokenRuns(pageNumberTokens(format), runOptions(child.marks, ctx.runBase)));
     } else if (child.type === "image") {
       const image = imageRun(child, ctx);
       if (image) children.push(image);
@@ -672,6 +700,75 @@ function convertTable(node: JSONContent, ctx: Context) {
   });
 }
 
+/** Text and page number fields (PAGE, NUMPAGES) as runs. */
+function tokenRuns(tokens: MarginToken[], run: IRunOptions) {
+  return tokens.map((token) =>
+    typeof token === "string"
+      ? new TextRun({ ...run, text: token })
+      : new TextRun({
+          ...run,
+          children: [token.field === "page" ? PageNumber.CURRENT : PageNumber.TOTAL_PAGES],
+        }),
+  );
+}
+
+const PAGE_NUMBER_FORMAT: Record<
+  PageNumberStyleId,
+  (typeof NumberFormat)[keyof typeof NumberFormat]
+> = {
+  decimal: NumberFormat.DECIMAL,
+  "lower-alpha": NumberFormat.LOWER_LETTER,
+  "upper-alpha": NumberFormat.UPPER_LETTER,
+  "lower-roman": NumberFormat.LOWER_ROMAN,
+  "upper-roman": NumberFormat.UPPER_ROMAN,
+};
+
+/**
+ * Word headers (or footers) for the first, odd and even pages. A kind of page that needs its own
+ * but has nothing on it gets an empty one, so it doesn't fall back to another kind's.
+ */
+function bandParts(
+  setup: NonNullable<DocxSetup["headerFooter"]>,
+  band: "header" | "footer",
+  contentWidth: number,
+  make: (paragraph: Paragraph) => Header | Footer,
+) {
+  const { margins, oddEven, differentFirst } = setup;
+  const line = (variant: keyof MarginBands) => margins[variant][band];
+  if (!line("odd") && !(differentFirst && line("first")) && !(oddEven && line("even")))
+    return undefined;
+  const part = (variant: keyof MarginBands) => {
+    const content = line(variant);
+    return make(content ? marginParagraph(content, contentWidth) : new Paragraph({}));
+  };
+  return {
+    default: part("odd"),
+    ...(differentFirst && { first: part("first") }),
+    ...(oddEven && { even: part("even") }),
+  };
+}
+
+/**
+ * A header or footer line as one paragraph: left text, then a tab to a center stop and a tab to
+ * a right stop, the way Word's own header layout works. Page numbers become fields.
+ */
+function marginParagraph(line: MarginLine, contentWidth: number) {
+  const run = { size: halfPoints(12), color: hexColor("var(--muted-foreground)") };
+  const children: ParagraphChild[] = [];
+  MARGIN_ALIGNMENTS.forEach((align, index) => {
+    if (index > 0) children.push(new TextRun({ ...run, children: [new Tab()] }));
+    children.push(...tokenRuns(line[align], run));
+  });
+  return new Paragraph({
+    spacing: { before: 0, after: 0 },
+    tabStops: [
+      { type: TabStopType.CENTER, position: twips(contentWidth / 2) },
+      { type: TabStopType.RIGHT, position: twips(contentWidth) },
+    ],
+    children,
+  });
+}
+
 /** Builds the .docx file for the document. */
 export async function exportDocx(setup: DocxSetup): Promise<Blob> {
   const images = new Map<string, ImageInfo | null>();
@@ -712,8 +809,17 @@ export async function exportDocx(setup: DocxSetup): Promise<Blob> {
       };
     });
 
+  const headerFooter = setup.headerFooter;
+  const headers =
+    headerFooter &&
+    bandParts(headerFooter, "header", contentWidth, (p) => new Header({ children: [p] }));
+  const footers =
+    headerFooter &&
+    bandParts(headerFooter, "footer", contentWidth, (p) => new Footer({ children: [p] }));
+
   const document = new Document({
     title: setup.title,
+    ...(headerFooter?.oddEven && { evenAndOddHeaderAndFooters: true }),
     creator: "Editor",
     styles: {
       default: {
@@ -796,6 +902,7 @@ export async function exportDocx(setup: DocxSetup): Promise<Blob> {
     sections: [
       {
         properties: {
+          ...(headerFooter?.differentFirst && { titlePage: true }),
           page: {
             // Word wants the portrait size plus the orientation.
             size: {
@@ -808,9 +915,20 @@ export async function exportDocx(setup: DocxSetup): Promise<Blob> {
               bottom: twips(setup.marginY),
               left: twips(setup.marginX),
               right: twips(setup.marginX),
+              // Center the header and footer in the margin, as on screen.
+              header: twips(setup.marginY / 2 - 8),
+              footer: twips(setup.marginY / 2 - 8),
             },
+            ...(headerFooter && {
+              pageNumbers: {
+                start: headerFooter.pageNumberStart,
+                formatType: PAGE_NUMBER_FORMAT[headerFooter.pageNumberStyle],
+              },
+            }),
           },
         },
+        ...(headers && { headers }),
+        ...(footers && { footers }),
         children: body.length > 0 ? body : [new Paragraph({})],
       },
     ],

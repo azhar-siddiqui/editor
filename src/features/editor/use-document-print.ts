@@ -5,7 +5,9 @@ import { toast } from "@/components/ui/toast";
 import { isInDialog } from "@/lib/keyboard";
 
 import { preparePrint, printDocument, type PrintSetup } from "./print-document";
-import { usePageGeometry, useDocumentVariables } from "./use-document-settings";
+import { hasOddEvenPages, marginBands } from "./header-footer";
+import { PAGE_NUMBER_FIELD_SELECTOR } from "./page-layout";
+import { useDocumentVariables, useHeaderFooter, usePageGeometry } from "./use-document-settings";
 
 /** The first heading or line of text, used as the PDF's file name. */
 export function documentTitle(editor: Editor) {
@@ -25,6 +27,17 @@ export function documentTitle(editor: Editor) {
 export function useDocumentPrint(editor: Editor) {
   const page = usePageGeometry();
   const variables = useDocumentVariables();
+  const headerFooter = useHeaderFooter();
+  const margins = {
+    margins: marginBands(headerFooter),
+    oddEven: hasOddEvenPages(headerFooter),
+    pageNumberStyle: headerFooter.pageNumberStyle,
+    pageNumberStart: headerFooter.pageNumberStart,
+  };
+  const fieldLabels = () =>
+    [...editor.view.dom.querySelectorAll(PAGE_NUMBER_FIELD_SELECTOR)].map(
+      (field) => field.textContent ?? "",
+    );
 
   // Always read the latest page setup when printing, without re-binding the listeners.
   const setup = useRef<() => PrintSetup>(() => ({
@@ -32,6 +45,8 @@ export function useDocumentPrint(editor: Editor) {
     title: documentTitle(editor),
     ...page,
     variables,
+    ...margins,
+    fieldLabels: fieldLabels(),
   }));
   useEffect(() => {
     setup.current = () => ({
@@ -39,6 +54,8 @@ export function useDocumentPrint(editor: Editor) {
       title: documentTitle(editor),
       ...page,
       variables,
+      ...margins,
+      fieldLabels: fieldLabels(),
     });
   });
 

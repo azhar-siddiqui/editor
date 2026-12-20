@@ -8,6 +8,7 @@ import {
   IconLayoutSidebarRight,
   IconLayoutSidebarRightFilled,
   IconMinus,
+  IconNumbers,
   IconPageBreak,
   IconPlus,
   IconPrinter,
@@ -42,10 +43,12 @@ import { isInDialog } from "@/lib/keyboard";
 
 import "./editor.css";
 import { ZOOM_LEVELS } from "./document-presets";
+import { marginBands, pageVariant } from "./header-footer";
 import { HomeTab } from "./home-tab";
 import { InsertTab } from "./insert-tab";
 import { FileMenu, ReplaceDocumentDialog } from "./file-tab";
 import { DesignTab, LayoutTab, ViewTab } from "./page-tabs";
+import { PageMarginBand } from "./page-margin-band";
 import { PropertiesPanel } from "./properties-panel";
 import { ShortcutKeys, ToolbarButton } from "./ribbon-controls";
 import { useDocumentEditor, type SaveStatus } from "./use-document-editor";
@@ -53,6 +56,7 @@ import { useDocumentPrint } from "./use-document-print";
 import {
   useDocumentSettings,
   useDocumentVariables,
+  useHeaderFooter,
   usePageGeometry,
   type RibbonTab,
 } from "./use-document-settings";
@@ -260,6 +264,8 @@ function DocumentCanvas({
 }) {
   const zoom = useDocumentSettings((s) => s.zoom);
   const variables = useDocumentVariables();
+  const headerFooter = useHeaderFooter();
+  const lines = marginBands(headerFooter);
   const totalHeight = pages * page.height + (pages - 1) * PAGE_GAP;
 
   return (
@@ -283,14 +289,40 @@ function DocumentCanvas({
               }
             >
               {/* One sheet per page; the text flows over them, pushed past the gaps. */}
-              {Array.from({ length: pages }, (_, index) => (
-                <div
-                  key={index}
-                  aria-hidden
-                  className="absolute inset-x-0 rounded-sm border border-border bg-card shadow-sm"
-                  style={{ top: index * (page.height + PAGE_GAP), height: page.height }}
-                />
-              ))}
+              {Array.from({ length: pages }, (_, index) => {
+                const { header, footer } = lines[pageVariant(index + 1)];
+                return (
+                  <div
+                    key={index}
+                    aria-hidden
+                    className="absolute inset-x-0 rounded-sm border border-border bg-card shadow-sm"
+                    style={{ top: index * (page.height + PAGE_GAP), height: page.height }}
+                  >
+                    {header && (
+                      <PageMarginBand
+                        line={header}
+                        band="header"
+                        page={index + 1}
+                        pages={pages}
+                        settings={headerFooter}
+                        marginX={page.marginX}
+                        marginY={page.marginY}
+                      />
+                    )}
+                    {footer && (
+                      <PageMarginBand
+                        line={footer}
+                        band="footer"
+                        page={index + 1}
+                        pages={pages}
+                        settings={headerFooter}
+                        marginX={page.marginX}
+                        marginY={page.marginY}
+                      />
+                    )}
+                  </div>
+                );
+              })}
               <EditorContent
                 editor={editor}
                 className="relative flex flex-col"
@@ -498,6 +530,17 @@ function useEditorShortcuts(
         keywords: ["new page"],
         shortcut: <ShortcutKeys keys={["Enter"]} />,
         run: () => editor.chain().focus().setPageBreak().run(),
+      },
+      {
+        id: "editor-page-numbers",
+        label: "Toggle page numbers",
+        icon: IconNumbers,
+        keywords: ["footer", "header", "numbering"],
+        run: () =>
+          set({
+            pageNumbers:
+              useDocumentSettings.getState().pageNumbers === "none" ? "bottom-center" : "none",
+          }),
       },
       { id: "editor-zoom-in", label: "Zoom in", icon: IconZoomIn, run: () => zoomBy(1) },
       { id: "editor-zoom-out", label: "Zoom out", icon: IconZoomOut, run: () => zoomBy(-1) },

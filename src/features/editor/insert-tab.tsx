@@ -1,11 +1,15 @@
 import {
+  IconAlignCenter,
+  IconAlignLeft,
+  IconAlignRight,
   IconBlockquote,
   IconCalendar,
-  IconChevronDown,
   IconCode,
   IconColumnInsertLeft,
   IconColumnInsertRight,
   IconColumnRemove,
+  IconLayoutBottombar,
+  IconLayoutNavbar,
   IconLink,
   IconListCheck,
   IconPageBreak,
@@ -16,6 +20,7 @@ import {
   IconSeparatorHorizontal,
   IconTable,
   IconTableOff,
+  type Icon,
 } from "@tabler/icons-react";
 import type { Editor } from "@tiptap/core";
 import { format } from "date-fns";
@@ -26,13 +31,21 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { toast } from "@/components/ui/toast";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
-import { LargeButton, RibbonGroup, RibbonRow, ToolbarButton } from "./ribbon-controls";
+import type { MarginAlign } from "./document-presets";
+import { PageNumberMenu } from "./page-number-menu";
+import {
+  LargeButton,
+  MENU_TRIGGER_CLASS,
+  MenuTriggerFace,
+  RibbonGroup,
+  RibbonRow,
+  ToolbarButton,
+} from "./ribbon-controls";
 import { TableSizePicker, type TableSize } from "./table-size-picker";
+import { useDocumentSettings } from "./use-document-settings";
 import type { EditorSnapshot } from "./use-editor-snapshot";
-
-const LARGE_TRIGGER_CLASS =
-  "h-auto min-w-16 flex-col gap-1 px-2 py-1.5 text-xs font-normal [&_svg]:size-5";
 
 export function InsertTab({ editor, snapshot }: { editor: Editor; snapshot: EditorSnapshot }) {
   const chain = () => editor.chain().focus();
@@ -94,6 +107,14 @@ export function InsertTab({ editor, snapshot }: { editor: Editor; snapshot: Edit
         <RibbonRow>
           <ImagePopover editor={editor} />
           <LinkPopover editor={editor} snapshot={snapshot} />
+        </RibbonRow>
+      </RibbonGroup>
+
+      <RibbonGroup label="Header & footer">
+        <RibbonRow>
+          <MarginTextPopover band="header" />
+          <MarginTextPopover band="footer" />
+          <PageNumberMenu editor={editor} />
         </RibbonRow>
       </RibbonGroup>
 
@@ -175,15 +196,11 @@ function InsertPopover({
             variant="ghost"
             title={tooltip}
             aria-pressed={pressed}
-            className={`${LARGE_TRIGGER_CLASS} aria-expanded:bg-muted aria-pressed:bg-muted`}
+            className={MENU_TRIGGER_CLASS}
           />
         }
       >
-        <span className="flex items-center gap-0.5">
-          {icon}
-          <IconChevronDown className="size-3 text-muted-foreground" />
-        </span>
-        {label}
+        <MenuTriggerFace icon={icon} label={label} />
       </PopoverTrigger>
       <PopoverContent align="start" className={contentClassName}>
         {children}
@@ -352,6 +369,89 @@ function LinkPopover({ editor, snapshot }: { editor: Editor; snapshot: EditorSna
             </Button>
           )}
           <Button type="submit">{snapshot.link ? "Update link" : "Add link"}</Button>
+        </div>
+      </form>
+    </InsertPopover>
+  );
+}
+
+const MARGIN_ALIGN_OPTIONS: { value: MarginAlign; label: string; icon: Icon }[] = [
+  { value: "left", label: "Align left", icon: IconAlignLeft },
+  { value: "center", label: "Align center", icon: IconAlignCenter },
+  { value: "right", label: "Align right", icon: IconAlignRight },
+];
+
+/** Header or Footer: a line of text repeated in the top or bottom margin of every page. */
+function MarginTextPopover({ band }: { band: "header" | "footer" }) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const isHeader = band === "header";
+  const name = isHeader ? "Header" : "Footer";
+  const text = useDocumentSettings((s) => (isHeader ? s.headerText : s.footerText));
+  const align = useDocumentSettings((s) => (isHeader ? s.headerAlign : s.footerAlign));
+  const set = useDocumentSettings((s) => s.set);
+
+  const setText = (value: string) => set(isHeader ? { headerText: value } : { footerText: value });
+
+  return (
+    <InsertPopover
+      label={name}
+      tooltip={`Edit the text at the ${isHeader ? "top" : "bottom"} of every page`}
+      icon={isHeader ? <IconLayoutNavbar /> : <IconLayoutBottombar />}
+      pressed={text.trim().length > 0}
+      open={open}
+      onOpenChange={setOpen}
+    >
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          setOpen(false);
+        }}
+        className="flex flex-col gap-4"
+      >
+        <Field>
+          <FieldLabel htmlFor={`${id}-text`}>{name} text</FieldLabel>
+          <Input
+            id={`${id}-text`}
+            placeholder={isHeader ? "Document title" : "Company name"}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+          />
+        </Field>
+        <Field>
+          <FieldLabel id={`${id}-align`}>Alignment</FieldLabel>
+          <ToggleGroup
+            aria-labelledby={`${id}-align`}
+            variant="outline"
+            size="sm"
+            spacing={0}
+            value={[align]}
+            onValueChange={(values: string[]) => {
+              const next = values[0] as MarginAlign | undefined;
+              if (next) set(isHeader ? { headerAlign: next } : { footerAlign: next });
+            }}
+          >
+            {MARGIN_ALIGN_OPTIONS.map(({ value, label, icon: AlignIcon }) => (
+              <ToggleGroupItem key={value} value={value} aria-label={label} className="flex-1">
+                <AlignIcon />
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </Field>
+        <div className="flex justify-end gap-2">
+          {text && (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setText("");
+                setOpen(false);
+              }}
+            >
+              Remove {name.toLowerCase()}
+            </Button>
+          )}
+          <Button type="submit">Done</Button>
         </div>
       </form>
     </InsertPopover>

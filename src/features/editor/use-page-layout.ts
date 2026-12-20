@@ -3,7 +3,10 @@ import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { TableMap } from "@tiptap/pm/tables";
 import { useEffect, useState } from "react";
 
-import { pageLayoutKey, type Spacer } from "./page-layout";
+import { marginText, pageNumberTokens } from "./header-footer";
+import { PAGE_NUMBER_FIELD_SELECTOR, pageLayoutKey, type Spacer } from "./page-layout";
+import type { PageNumberFormatId } from "./document-presets";
+import { useDocumentSettings } from "./use-document-settings";
 
 /** Gap between pages on screen, in CSS px. */
 export const PAGE_GAP = 24;
@@ -116,6 +119,16 @@ export function usePageLayout(
       } catch {
         // Not laid out yet.
       }
+      // Page number fields in the text show the page they landed on.
+      const settings = useDocumentSettings.getState();
+      for (const field of root.querySelectorAll<HTMLElement>(PAGE_NUMBER_FIELD_SELECTOR)) {
+        const top = (field.getBoundingClientRect().top - rootRect.top) / scale;
+        const fieldPage = Math.min(pages, Math.max(1, Math.floor(top / pitch) + 1));
+        const tokens = pageNumberTokens((field.dataset.format ?? "plain") as PageNumberFormatId);
+        const text = marginText(tokens, fieldPage, pages, settings);
+        if (field.textContent !== text) field.textContent = text;
+      }
+
       setLayout((previous) =>
         previous.pages === pages && previous.currentPage === currentPage
           ? previous
@@ -147,9 +160,12 @@ export function usePageLayout(
     observer.observe(view.dom);
     editor.on("update", schedule);
     editor.on("selectionUpdate", schedule);
+    // Number style and start (Format page numbers…) change what the fields show.
+    const unsubscribe = useDocumentSettings.subscribe(schedule);
     void document.fonts.ready.then(schedule);
     return () => {
       observer.disconnect();
+      unsubscribe();
       editor.off("update", schedule);
       editor.off("selectionUpdate", schedule);
       // Fresh layout next time (e.g. after the page size changes).
