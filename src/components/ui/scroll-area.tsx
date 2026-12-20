@@ -8,6 +8,7 @@ function ScrollArea({
   viewportRef,
   viewportClassName,
   scrollArrows = false,
+  scrollbars = "both",
   ...props
 }: ScrollAreaPrimitive.Root.Props & {
   /** The scrolling element, e.g. for virtualized lists. */
@@ -19,6 +20,8 @@ function ScrollArea({
    * lists in menus and popovers. Off for pages, where the scrollbar is enough.
    */
   scrollArrows?: boolean;
+  /** "vertical" never scrolls sideways (menus); content wider than the area is clipped. */
+  scrollbars?: "vertical" | "both";
 }) {
   return (
     <ScrollAreaPrimitive.Root
@@ -31,6 +34,8 @@ function ScrollArea({
         data-slot="scroll-area-viewport"
         className={cn(
           "size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1",
+          // !: Base UI sets overflow inline on the viewport.
+          scrollbars === "vertical" && "overflow-x-hidden!",
           viewportClassName,
         )}
       >
@@ -39,7 +44,7 @@ function ScrollArea({
       {scrollArrows && <ScrollArrows />}
       <ScrollBar />
       {/* Only renders when content overflows sideways (e.g. wide data tables). */}
-      <ScrollBar orientation="horizontal" />
+      {scrollbars === "both" && <ScrollBar orientation="horizontal" />}
       <ScrollAreaPrimitive.Corner />
     </ScrollAreaPrimitive.Root>
   );
@@ -57,7 +62,7 @@ function ScrollArrows() {
         data-slot="scroll-area-arrow-up"
         className={cn(
           SCROLL_ARROW_CLASS,
-          "top-0 items-start bg-linear-to-b group-data-[overflow-y-start]/scroll-area:opacity-100",
+          "top-0 items-start bg-linear-to-b group-data-overflow-y-start/scroll-area:opacity-100",
         )}
       >
         <IconChevronUp />
@@ -67,7 +72,7 @@ function ScrollArrows() {
         data-slot="scroll-area-arrow-down"
         className={cn(
           SCROLL_ARROW_CLASS,
-          "bottom-0 items-end bg-linear-to-t group-data-[overflow-y-end]/scroll-area:opacity-100",
+          "bottom-0 items-end bg-linear-to-t group-data-overflow-y-end/scroll-area:opacity-100",
         )}
       >
         <IconChevronDown />

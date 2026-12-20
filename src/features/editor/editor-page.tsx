@@ -4,6 +4,7 @@ import {
   IconArrowForwardUp,
   IconFileTypeDocx,
   IconFileTypePdf,
+  IconFileImport,
   IconFolderOpen,
   IconLayoutSidebarRight,
   IconLayoutSidebarRightFilled,
@@ -481,8 +482,10 @@ function useEditorShortcuts(
   const zoomBy = useDocumentSettings((s) => s.zoomBy);
 
   const openWord = useRef(word.importWord);
+  const openPdf = useRef(word.importPdf);
   useEffect(() => {
     openWord.current = word.importWord;
+    openPdf.current = word.importPdf;
   });
 
   useEffect(() => {
@@ -493,9 +496,9 @@ function useEditorShortcuts(
         event.preventDefault();
         const { panelOpen } = useDocumentSettings.getState();
         set({ panelOpen: !panelOpen });
-      } else if (!event.shiftKey && key === "o") {
+      } else if (key === "o") {
         event.preventDefault();
-        void openWord.current();
+        void (event.shiftKey ? openPdf : openWord).current();
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -519,6 +522,14 @@ function useEditorShortcuts(
         keywords: ["import", "docx"],
         shortcut: <ShortcutKeys keys={["O"]} />,
         run: () => void word.importWord(),
+      },
+      {
+        id: "editor-open-pdf",
+        label: "Open PDF",
+        icon: IconFileImport,
+        keywords: ["import", "pdf", "edit"],
+        shortcut: <ShortcutKeys keys={["Shift", "O"]} />,
+        run: () => void word.importPdf(),
       },
       {
         id: "editor-export-word",

@@ -261,7 +261,7 @@ export function FontSizeInput({
           >
             <IconChevronDown />
           </DropdownMenuTrigger>
-          <DropdownMenuContent anchor={groupRef} className="max-h-72 min-w-(--anchor-width)">
+          <DropdownMenuContent anchor={groupRef} className="max-h-72">
             <DropdownMenuItem onClick={() => editor.chain().focus().unsetFontSize().run()}>
               Auto
             </DropdownMenuItem>

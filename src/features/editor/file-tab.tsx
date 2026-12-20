@@ -2,6 +2,7 @@ import {
   IconChevronDown,
   IconFileTypeDocx,
   IconFileTypePdf,
+  IconFileImport,
   IconFolderOpen,
   IconPrinter,
 } from "@tabler/icons-react";
@@ -46,7 +47,7 @@ export function FileMenu({
         File
         <IconChevronDown data-icon="inline-end" className="size-3.5 text-muted-foreground" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-60">
+      <DropdownMenuContent className="w-64">
         <DropdownMenuGroup>
           <DropdownMenuItem
             disabled={word.busy === "import"}
@@ -56,6 +57,16 @@ export function FileMenu({
             Open Word file…
             <DropdownMenuShortcut>
               <ShortcutKeys keys={["O"]} />
+            </DropdownMenuShortcut>
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={word.busy === "import-pdf"}
+            onClick={() => void word.importPdf()}
+          >
+            {word.busy === "import-pdf" ? <Spinner /> : <IconFileImport />}
+            Open PDF…
+            <DropdownMenuShortcut>
+              <ShortcutKeys keys={["Shift", "O"]} />
             </DropdownMenuShortcut>
           </DropdownMenuItem>
         </DropdownMenuGroup>
@@ -87,7 +98,7 @@ export function FileMenu({
   );
 }
 
-/** Asks before an imported Word file replaces the current document. */
+/** Asks before an imported Word or PDF file replaces the current document. */
 export function ReplaceDocumentDialog({ word }: { word: WordFiles }) {
   return (
     <AlertDialog
