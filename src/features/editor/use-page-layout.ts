@@ -1,5 +1,6 @@
 import type { Editor } from "@tiptap/core";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
+import { TableMap } from "@tiptap/pm/tables";
 import { useEffect, useState } from "react";
 
 import { pageLayoutKey, type Spacer } from "./page-layout";
@@ -17,8 +18,8 @@ interface PageLayout {
 
 /**
  * Lays the document out on pages: finds blocks that would cross a page's bottom margin and asks
- * the PageLayout plugin for spacers that move them to the next page. Blocks taller than a page
- * (big tables, long code) stay where they are and run across the break.
+ * the PageLayout plugin for spacers that move them to the next page. Tables split between rows.
+ * Blocks taller than a page (a huge table row, long code) stay where they are and run across.
  *
  * Positions are in "content" pixels: 0 is the first line of page 1, and page n's text area
  * starts at n × (page height + gap).
@@ -61,7 +62,7 @@ export function usePageLayout(
       let shift = 0;
       let breakBefore = false;
 
-      const place = (node: ProseMirrorNode, pos: number) => {
+      const place = (node: ProseMirrorNode, pos: number, columns?: number) => {
         if (node.type.name === "pageBreak") {
           breakBefore = true;
           return;
@@ -75,8 +76,15 @@ export function usePageLayout(
         const pageStart = pageIndex * pitch;
         const pageEnd = pageStart + available;
 
-        if (!breakBefore && height > available && CONTAINERS.has(node.type.name)) {
-          node.forEach((child, offset) => place(child, pos + 1 + offset));
+        // Tables break between rows wherever they cross the page end (Google Docs and Word
+        // do the same); a page break before the table moves its first row.
+        const splits =
+          node.type.name === "table"
+            ? breakBefore || flowTop + height > pageEnd
+            : !breakBefore && height > available && CONTAINERS.has(node.type.name);
+        if (splits) {
+          const tableColumns = node.type.name === "table" ? TableMap.get(node).width : undefined;
+          node.forEach((child, offset) => place(child, pos + 1 + offset, tableColumns));
           return;
         }
 
@@ -90,7 +98,7 @@ export function usePageLayout(
 
         const extra = Math.round(((pageIndex + 1) * pitch - flowTop) * 2) / 2;
         if (extra <= 0) return;
-        spacers.push({ pos, height: extra });
+        spacers.push({ pos, height: extra, columns });
         shift += extra;
       };
 
@@ -113,7 +121,12 @@ export function usePageLayout(
 
       const same =
         spacers.length === current.length &&
-        spacers.every((s, i) => s.pos === current[i]?.pos && s.height === current[i]?.height);
+        spacers.every(
+          (s, i) =>
+            s.pos === current[i]?.pos &&
+            s.height === current[i]?.height &&
+            s.columns === current[i]?.columns,
+        );
       if (same) return;
       current = spacers;
       view.dispatch(view.state.tr.setMeta(pageLayoutKey, spacers).setMeta("addToHistory", false));

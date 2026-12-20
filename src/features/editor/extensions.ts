@@ -6,12 +6,13 @@ import Subscript from "@tiptap/extension-subscript";
 import Superscript from "@tiptap/extension-superscript";
 import { TableKit } from "@tiptap/extension-table";
 import TextAlign from "@tiptap/extension-text-align";
-import { TextStyleKit } from "@tiptap/extension-text-style";
+import { Color, TextStyleKit } from "@tiptap/extension-text-style";
 import { CharacterCount, Placeholder } from "@tiptap/extensions";
 import type { Transaction } from "@tiptap/pm/state";
 import StarterKit from "@tiptap/starter-kit";
 
 import type { StyleId } from "./document-presets";
+import { FitTableView } from "./fit-table-view";
 import { PageBreak, PageLayout } from "./page-layout";
 
 /** Paragraph variants that aren't headings ("Title", "Quote", …). */
@@ -140,6 +141,32 @@ function shiftIndent(
 }
 
 /** Reads which gallery style the cursor's block has. */
+/**
+ * Text color that also stays readable in the dark theme. Pasted text (Google Docs, web pages)
+ * often sets black on every run; the color is kept as is, and also passed as --text-color so
+ * editor.css can lighten it on the dark page, like Word's and Docs' dark modes.
+ */
+const ThemedColor = Color.extend({
+  addGlobalAttributes() {
+    return [
+      {
+        types: this.options.types,
+        attributes: {
+          color: {
+            default: null,
+            parseHTML: (element) => element.style.color.replace(/['"]+/g, "") || null,
+            renderHTML: (attributes) => {
+              const color = attributes.color as string | null;
+              if (!color || /[;{}]/.test(color)) return {};
+              return { style: `color: ${color}; --text-color: ${color}` };
+            },
+          },
+        },
+      },
+    ];
+  },
+});
+
 export function getDocumentStyle(editor: Editor): StyleId {
   for (const level of [1, 2, 3] as const) {
     if (editor.isActive("heading", { level })) return `heading-${level}`;
@@ -154,7 +181,8 @@ export function createExtensions() {
       heading: { levels: [1, 2, 3] },
       link: { openOnClick: false, autolink: true, defaultProtocol: "https" },
     }),
-    TextStyleKit,
+    TextStyleKit.configure({ color: false }),
+    ThemedColor,
     TextAlign.configure({ types: ["heading", "paragraph"] }),
     Highlight.configure({ multicolor: true }),
     Subscript,
@@ -162,7 +190,7 @@ export function createExtensions() {
     TaskList,
     TaskItem.configure({ nested: true }),
     Image.configure({ allowBase64: true }),
-    TableKit.configure({ table: { resizable: true } }),
+    TableKit.configure({ table: { resizable: true, View: FitTableView } }),
     CharacterCount,
     Placeholder.configure({ placeholder: "Start writing…" }),
     DocumentStyles,

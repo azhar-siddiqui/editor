@@ -221,9 +221,21 @@
   outline-offset: 2px;
 }
 
+/* Dark theme, on screen: text colors from the document (often black, pasted from Google Docs or
+   the web) are lightened so they stay readable on the dark page, keeping their hue. Print and
+   export use the stored color. */
+@supports (color: oklch(from red l c h)) {
+  @media screen {
+    .dark .doc-content [style*="--text-color"] {
+      color: oklch(from var(--text-color) max(l, 0.8) c h) !important;
+    }
+  }
+}
+
 /* Tables. */
+/* Tables fit the page width (fit-table-view.ts), so nothing scrolls sideways. */
 .doc-content .tableWrapper {
-  overflow-x: auto;
+  overflow: visible;
 }
 
 .doc-content table {
@@ -289,6 +301,14 @@
 .doc-content .page-spacer {
   margin: 0 !important;
   pointer-events: none;
+}
+
+/* A spacer between table rows: no padding or borders, so the gap between pages stays clear and
+   the rows on each side keep their own borders. */
+.doc-content tr.page-spacer > td {
+  padding: 0;
+  border: none;
+  background: none;
 }
 
 .doc-content .page-spacer + li {

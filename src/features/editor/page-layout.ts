@@ -13,14 +13,29 @@ export interface Spacer {
   /** Document position the spacer sits before. */
   pos: number;
   height: number;
+  /** Set when the spacer goes between table rows: it is then a row spanning this many columns. */
+  columns?: number;
 }
 
 export const pageLayoutKey = new PluginKey<DecorationSet>("pageLayout");
 
-function spacerWidget({ pos, height }: Spacer) {
+function spacerWidget({ pos, height, columns }: Spacer) {
   return Decoration.widget(
     pos,
     () => {
+      if (columns) {
+        // An empty full-width row: the table stops at the page's bottom margin and goes on at the
+        // top of the next page, with borders closing it on both sides.
+        const element = document.createElement("tr");
+        element.className = "page-spacer";
+        element.setAttribute("aria-hidden", "true");
+        element.contentEditable = "false";
+        const cell = element.appendChild(document.createElement("td"));
+        // The table's own column count: a larger span would add columns to a fixed-layout table.
+        cell.colSpan = columns;
+        cell.style.height = `${height}px`;
+        return element;
+      }
       const element = document.createElement("div");
       element.className = "page-spacer";
       element.setAttribute("aria-hidden", "true");
@@ -28,7 +43,7 @@ function spacerWidget({ pos, height }: Spacer) {
       element.style.height = `${height}px`;
       return element;
     },
-    { side: -1, key: `page-spacer-${pos}-${height}`, ignoreSelection: true },
+    { side: -1, key: `page-spacer-${pos}-${height}-${columns ?? 0}`, ignoreSelection: true },
   );
 }
 
