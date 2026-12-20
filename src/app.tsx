@@ -18,30 +18,32 @@ export function App() {
   useNavigationShortcuts();
   // Remember expanded/collapsed across reloads.
   const [sidebarOpen, setSidebarOpen] = usePersistedState("pos-sidebar-open", true);
+  const fullWindow = current?.fullWindow ?? false;
+  const dock = layout.dock && !fullWindow;
 
   return (
     <div
       className={cn(
         "flex h-screen flex-col overflow-hidden text-foreground",
-        layout.frame === "sidebar" ? "bg-sidebar" : "bg-background",
+        layout.frame === "sidebar" && !fullWindow ? "bg-sidebar" : "bg-background",
       )}
     >
       <TitleBar subtitle={current?.title} />
-      {layout.id === "topnav" && <TopNav />}
+      {layout.id === "topnav" && !fullWindow && <TopNav />}
       <SidebarProvider
         // Rail layout keeps the sidebar collapsed to icons; others remember the user's choice.
         open={layout.railOnly ? false : sidebarOpen}
         onOpenChange={(open) => !layout.railOnly && setSidebarOpen(open)}
         className="min-h-0 flex-1"
       >
-        <AppSidebar />
+        {!fullWindow && <AppSidebar />}
         <SidebarInset className="min-h-0 overflow-hidden md:peer-data-[variant=inset]:mt-0 md:peer-data-[variant=inset]:ring-1 md:peer-data-[variant=inset]:ring-sidebar-border">
           <ScrollArea className="min-h-0 flex-1">
             <Outlet />
             {/* Room to scroll the last content clear of the floating dock. */}
-            {layout.dock && <div aria-hidden className="h-20" />}
+            {dock && <div aria-hidden className="h-20" />}
           </ScrollArea>
-          {layout.dock && <Dock />}
+          {dock && <Dock />}
         </SidebarInset>
       </SidebarProvider>
     </div>

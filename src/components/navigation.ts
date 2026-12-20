@@ -6,7 +6,17 @@ export type PageId = "dashboard" | "editor";
 /** A page's route path. Every page lives at `/<id>` (see `src/router.tsx`). */
 export type PagePath = `/${PageId}`;
 
-export type NavItem = { id: PageId; title: string; icon: Icon; badge?: string };
+export type NavItem = {
+  id: PageId;
+  title: string;
+  icon: Icon;
+  badge?: string;
+  /**
+   * The page fills the window below the title bar, like a document app: no sidebar, top nav or
+   * dock. Other pages stay reachable from the ⌘K palette and ⌘1–⌘9.
+   */
+  fullWindow?: boolean;
+};
 export type NavGroup = { label: string; items: NavItem[] };
 
 export const NAV_GROUPS: NavGroup[] = [
@@ -14,7 +24,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Store",
     items: [
       { id: "dashboard", title: "Dashboard", icon: IconLayoutDashboard },
-      { id: "editor", title: "Editor", icon: IconFileText },
+      { id: "editor", title: "Editor", icon: IconFileText, fullWindow: true },
     ],
   },
 ];

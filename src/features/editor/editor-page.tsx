@@ -2,13 +2,14 @@ import {
   IconAlertTriangle,
   IconArrowBackUp,
   IconArrowForwardUp,
-  IconChevronDown,
   IconFileTypeDocx,
   IconFileTypePdf,
   IconFolderOpen,
   IconLayoutSidebarRight,
   IconLayoutSidebarRightFilled,
+  IconMinus,
   IconPageBreak,
+  IconPlus,
   IconPrinter,
   IconTable,
   IconZoomIn,
@@ -19,7 +20,6 @@ import type { Editor } from "@tiptap/core";
 import { EditorContent } from "@tiptap/react";
 import { useEffect, useRef, type CSSProperties } from "react";
 
-import { useLayout } from "@/components/appearance/appearance-provider";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,9 +30,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Separator } from "@/components/ui/separator";
-import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Slider } from "@/components/ui/slider";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -86,11 +85,13 @@ function DocumentEditor({
   savedAt: Date | null;
   retrySave: () => void;
 }) {
-  const layout = useLayout();
   const snapshot = useEditorSnapshot(editor);
   const ribbonTab = useDocumentSettings((s) => s.ribbonTab);
   const panelOpen = useDocumentSettings((s) => s.panelOpen);
   const set = useDocumentSettings((s) => s.set);
+  const statusBarVisible = useDocumentSettings((s) => s.statusBarVisible);
+  const page = usePageGeometry();
+  const { pages, currentPage } = usePageLayout(editor, page);
 
   const print = useDocumentPrint(editor);
   const word = useWordFiles(editor);
@@ -103,15 +104,6 @@ function DocumentEditor({
       className="flex h-full min-h-0 flex-col gap-0 contain-inline-size"
     >
       <header className="flex items-center gap-2 border-b border-border px-3 pt-2">
-        {layout.sidebarToggle && (
-          <>
-            <SidebarTrigger />
-            <Separator
-              orientation="vertical"
-              className="data-vertical:h-5 data-vertical:self-center"
-            />
-          </>
-        )}
         <div className="flex items-center gap-0.5 pb-2">
           <ToolbarButton
             label="Undo"
@@ -179,7 +171,7 @@ function DocumentEditor({
       )}
 
       <div className="flex min-h-0 flex-1">
-        <DocumentCanvas editor={editor} snapshot={snapshot} />
+        <DocumentCanvas editor={editor} page={page} pages={pages} />
         {panelOpen && (
           <aside
             aria-label="Properties"
@@ -189,6 +181,14 @@ function DocumentEditor({
           </aside>
         )}
       </div>
+      {statusBarVisible && (
+        <StatusBar
+          currentPage={currentPage}
+          pages={pages}
+          words={snapshot.words}
+          characters={snapshot.characters}
+        />
+      )}
     </Tabs>
   );
 }
@@ -250,20 +250,24 @@ function SaveIndicator({ status }: { status: SaveStatus }) {
   }
 }
 
-/** The gray desk with the page on it, plus the floating status bar. */
-function DocumentCanvas({ editor, snapshot }: { editor: Editor; snapshot: EditorSnapshot }) {
+/** The gray desk with the pages on it. */
+function DocumentCanvas({
+  editor,
+  page,
+  pages,
+}: {
+  editor: Editor;
+  page: ReturnType<typeof usePageGeometry>;
+  pages: number;
+}) {
   const zoom = useDocumentSettings((s) => s.zoom);
   const variables = useDocumentVariables();
-  const statusBarVisible = useDocumentSettings((s) => s.statusBarVisible);
-  const set = useDocumentSettings((s) => s.set);
-  const page = usePageGeometry();
-  const { pages, currentPage } = usePageLayout(editor, page);
   const totalHeight = pages * page.height + (pages - 1) * PAGE_GAP;
 
   return (
-    <div className="relative flex min-w-0 flex-1 flex-col bg-muted">
+    <div className="flex min-w-0 flex-1 flex-col bg-muted">
       <ScrollArea className="min-h-0 flex-1">
-        <div className="flex min-w-fit justify-center p-8 pb-20">
+        <div className="flex min-w-fit justify-center p-8">
           {/* Reserve the scaled size so scrolling matches what is drawn. */}
           <div
             className="shrink-0"
@@ -298,36 +302,116 @@ function DocumentCanvas({ editor, snapshot }: { editor: Editor; snapshot: Editor
           </div>
         </div>
       </ScrollArea>
-
-      {statusBarVisible && (
-        <div className="absolute right-4 bottom-4 flex items-center gap-1 rounded-full border border-border bg-popover py-1 pr-1 pl-3 text-sm text-popover-foreground shadow-sm">
-          <span className="tabular-nums">
-            Page {currentPage} of {pages} · {formatNumber(snapshot.words)}{" "}
-            {snapshot.words === 1 ? "word" : "words"}
-          </span>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={<Button variant="ghost" size="sm" className="rounded-full tabular-nums" />}
-            >
-              {formatPercent(zoom)}
-              <IconChevronDown data-icon="inline-end" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" side="top" className="w-32">
-              <DropdownMenuRadioGroup
-                value={String(zoom)}
-                onValueChange={(value: string) => set({ zoom: Number(value) })}
-              >
-                {ZOOM_LEVELS.map((level) => (
-                  <DropdownMenuRadioItem key={level} value={String(level)} className="tabular-nums">
-                    {formatPercent(level)}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      )}
     </div>
+  );
+}
+
+/**
+ * Word's status bar: where you are and how long the document is on the left, zoom on the right
+ * (out, slider, in, and the level, which opens the zoom presets).
+ */
+function StatusBar({
+  currentPage,
+  pages,
+  words,
+  characters,
+}: {
+  currentPage: number;
+  pages: number;
+  words: number;
+  characters: number;
+}) {
+  const zoom = useDocumentSettings((s) => s.zoom);
+  const set = useDocumentSettings((s) => s.set);
+  const zoomBy = useDocumentSettings((s) => s.zoomBy);
+  // The slider steps through the presets; a zoom between presets sits at the nearest one.
+  const zoomIndex = ZOOM_LEVELS.reduce(
+    (best, level, index) =>
+      Math.abs(level - zoom) < Math.abs((ZOOM_LEVELS[best] ?? 1) - zoom) ? index : best,
+    0,
+  );
+
+  return (
+    <footer className="flex h-7 shrink-0 items-center gap-4 border-t border-border bg-background px-3 text-xs text-muted-foreground">
+      <span className="tabular-nums">
+        Page {formatNumber(currentPage)} of {formatNumber(pages)}
+      </span>
+      <span className="tabular-nums">
+        {formatNumber(words)} {words === 1 ? "word" : "words"}
+      </span>
+      <span className="hidden tabular-nums md:inline">
+        {formatNumber(characters)} {characters === 1 ? "character" : "characters"}
+      </span>
+      <div className="ml-auto flex items-center gap-1">
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label="Zoom out"
+                disabled={zoomIndex === 0 && zoom <= (ZOOM_LEVELS[0] ?? zoom)}
+                onClick={() => zoomBy(-1)}
+              />
+            }
+          >
+            <IconMinus />
+          </TooltipTrigger>
+          <TooltipContent>Zoom out</TooltipContent>
+        </Tooltip>
+        <Slider
+          aria-label="Zoom"
+          className="data-horizontal:w-28"
+          min={0}
+          max={ZOOM_LEVELS.length - 1}
+          step={1}
+          value={zoomIndex}
+          onValueChange={(value) => {
+            const index = Array.isArray(value) ? value[0] : value;
+            const level = ZOOM_LEVELS[index ?? zoomIndex];
+            if (level !== undefined) set({ zoom: level });
+          }}
+        />
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label="Zoom in"
+                disabled={
+                  zoomIndex === ZOOM_LEVELS.length - 1 &&
+                  zoom >= (ZOOM_LEVELS[ZOOM_LEVELS.length - 1] ?? zoom)
+                }
+                onClick={() => zoomBy(1)}
+              />
+            }
+          >
+            <IconPlus />
+          </TooltipTrigger>
+          <TooltipContent>Zoom in</TooltipContent>
+        </Tooltip>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={<Button variant="ghost" size="xs" className="w-12 tabular-nums" />}
+          >
+            {formatPercent(zoom)}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" side="top" className="w-32">
+            <DropdownMenuRadioGroup
+              value={String(zoom)}
+              onValueChange={(value: string) => set({ zoom: Number(value) })}
+            >
+              {ZOOM_LEVELS.map((level) => (
+                <DropdownMenuRadioItem key={level} value={String(level)} className="tabular-nums">
+                  {formatPercent(level)}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </footer>
   );
 }
 
