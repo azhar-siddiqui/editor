@@ -84,5 +84,6 @@
     "typescript": "~7.0.2",
     "vite": "catalog:",
     "vite-plus": "catalog:"
-  }
+  },
+  "packageManager": "pnpm@12.30.1"
 }
