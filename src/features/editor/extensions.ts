@@ -18,6 +18,7 @@ import {
   type NumberingId,
   type StyleId,
 } from "./document-presets";
+import { FindReplace } from "./find-replace";
 import { FitTableView } from "./fit-table-view";
 import { PageBreak, PageLayout, PageNumberField, SectionBreak } from "./page-layout";
 
@@ -482,5 +483,6 @@ export function createExtensions() {
     SectionBreak,
     PageNumberField,
     PageLayout,
+    FindReplace,
   ];
 }

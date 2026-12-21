@@ -155,5 +155,7 @@ function SelectionProperties({
 /** "2 minutes ago", kept current while the document sits idle. */
 function SavedAgo({ savedAt }: { savedAt: Date }) {
   const now = useNow();
-  return formatDistance(savedAt, now, { addSuffix: true });
+  // `now` only ticks now and then, so a save since the last tick is newer than it: clamp, or it
+  // would read "in less than a minute".
+  return formatDistance(savedAt, Math.max(now.getTime(), savedAt.getTime()), { addSuffix: true });
 }

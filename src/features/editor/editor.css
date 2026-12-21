@@ -674,3 +674,14 @@
     padding: 0;
   }
 }
+
+/* Find & Replace: every match, and the current one stronger. */
+.doc-content .search-match {
+  border-radius: 2px;
+  background: color-mix(in oklch, var(--warning) 30%, transparent);
+}
+
+.doc-content .search-match-current {
+  background: color-mix(in oklch, var(--warning) 65%, transparent);
+  outline: 1px solid var(--warning);
+}

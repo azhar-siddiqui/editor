@@ -13,6 +13,8 @@ import {
   IconPageBreak,
   IconPlus,
   IconPrinter,
+  IconReplace,
+  IconSearch,
   IconTable,
   IconZoomIn,
   IconZoomOut,
@@ -48,6 +50,7 @@ import { marginBands, pageVariant } from "./header-footer";
 import { HomeTab } from "./home-tab";
 import { InsertTab } from "./insert-tab";
 import { FileMenu, ReplaceDocumentDialog } from "./file-tab";
+import { FindBar, openFindBar } from "./find-bar";
 import { DesignTab, LayoutTab, ViewTab } from "./page-tabs";
 import { PageMarginBand } from "./page-margin-band";
 import { PropertiesPanel } from "./properties-panel";
@@ -185,7 +188,10 @@ function DocumentEditor({
 
       <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1">
         <ResizablePanel id="document" minSize={320}>
-          <DocumentCanvas editor={editor} page={page} layout={layout} />
+          <div className="relative h-full">
+            <DocumentCanvas editor={editor} page={page} layout={layout} />
+            <FindBar editor={editor} />
+          </div>
         </ResizablePanel>
         {panelOpen && (
           <>
@@ -499,11 +505,18 @@ function useEditorShortcuts(
       } else if (key === "o") {
         event.preventDefault();
         void (event.shiftKey ? openPdf : openWord).current();
+      } else if (key === "f" && !event.shiftKey) {
+        event.preventDefault();
+        openFindBar(editor, false);
+      } else if (key === "h" && event.shiftKey) {
+        // ⌘H hides the app on macOS, so Replace is ⌘⇧H (Ctrl+Shift+H elsewhere).
+        event.preventDefault();
+        openFindBar(editor, true);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [set]);
+  }, [editor, set]);
 
   useRegisterCommands("editor", {
     heading: "Editor",
@@ -544,6 +557,22 @@ function useEditorShortcuts(
         icon: IconFileTypePdf,
         keywords: ["export", "download"],
         run: () => void print("pdf"),
+      },
+      {
+        id: "editor-find",
+        label: "Find in document",
+        icon: IconSearch,
+        keywords: ["search", "find"],
+        shortcut: <ShortcutKeys keys={["F"]} />,
+        run: () => openFindBar(editor, false),
+      },
+      {
+        id: "editor-replace",
+        label: "Find and replace",
+        icon: IconReplace,
+        keywords: ["search", "substitute"],
+        shortcut: <ShortcutKeys keys={["Shift", "H"]} />,
+        run: () => openFindBar(editor, true),
       },
       {
         id: "editor-toggle-panel",

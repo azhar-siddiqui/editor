@@ -12,6 +12,8 @@ import {
   IconIndentIncrease,
   IconItalic,
   IconListCheck,
+  IconReplace,
+  IconSearch,
   IconStrikethrough,
   IconSubscript,
   IconSuperscript,
@@ -25,6 +27,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "cn";
 
+import { openFindBar } from "./find-bar";
 import { PARAGRAPH_STYLES, type StyleId, type StyleOption } from "./document-presets";
 import {
   RibbonGroup,
@@ -191,7 +194,57 @@ export function HomeTab({ editor, snapshot }: { editor: Editor; snapshot: Editor
       <RibbonGroup label="Styles" shrink>
         <StyleGallery editor={editor} active={snapshot.style} />
       </RibbonGroup>
+
+      <RibbonGroup label="Editing">
+        <EditingButton
+          label="Find"
+          icon={IconSearch}
+          shortcut={["F"]}
+          onClick={() => openFindBar(editor, false)}
+        />
+        <EditingButton
+          label="Replace"
+          icon={IconReplace}
+          shortcut={["Shift", "H"]}
+          onClick={() => openFindBar(editor, true)}
+        />
+      </RibbonGroup>
     </>
+  );
+}
+
+/** A small labelled ribbon button, like Word's Find and Replace. */
+function EditingButton({
+  label,
+  icon: IconComponent,
+  shortcut,
+  onClick,
+}: {
+  label: string;
+  icon: typeof IconSearch;
+  shortcut: string[];
+  onClick: () => void;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onClick}
+            className="justify-start font-normal"
+          />
+        }
+      >
+        <IconComponent />
+        {label}
+      </TooltipTrigger>
+      <TooltipContent>
+        {label}
+        <ShortcutKeys keys={shortcut} />
+      </TooltipContent>
+    </Tooltip>
   );
 }
 

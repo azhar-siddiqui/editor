@@ -75,7 +75,7 @@ function ChoiceMenu<T extends string>({
       <DropdownMenuContent align="start" className="w-56">
         <DropdownMenuRadioGroup value={value} onValueChange={(next: T) => onChange(next)}>
           {options.map((option) => (
-            <DropdownMenuRadioItem key={option.id} value={option.id}>
+            <DropdownMenuRadioItem key={option.id} value={option.id} closeOnClick>
               <span className="flex flex-col">
                 {option.label}
                 {option.detail && (
