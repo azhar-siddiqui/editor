@@ -9,6 +9,7 @@
  */
 
 import { MARGIN_ALIGNMENTS, type Orientation, type PageNumberStyleId } from "./document-presets";
+import { fitTableElement } from "./fit-table-view";
 import { tokenMarks, type MarginBands, type MarginToken } from "./header-footer";
 import { PAGE_NUMBER_FIELD_SELECTOR } from "./page-layout";
 
@@ -167,6 +168,8 @@ export function preparePrint(setup: PrintSetup) {
   content.className = "doc-content";
   // The HTML comes from the editor's own schema, so it holds only the nodes the editor allows.
   content.innerHTML = setup.html;
+  // Tables fit the page width, as on screen.
+  for (const table of content.querySelectorAll("table")) fitTableElement(table);
   // Page number fields print the number they show on screen, where the pages match.
   for (const [index, field] of content.querySelectorAll(PAGE_NUMBER_FIELD_SELECTOR).entries())
     field.textContent = setup.fieldLabels[index] ?? "";

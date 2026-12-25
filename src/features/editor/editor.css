@@ -510,18 +510,40 @@
   background: color-mix(in oklch, var(--primary) 12%, transparent);
 }
 
-.doc-content .column-resize-handle {
+/* Resizing by dragging borders (table-resize.ts). */
+.doc-content :is(.column-resize-handle, .row-resize-handle) {
   position: absolute;
-  top: 0;
-  right: -2px;
-  bottom: 0;
-  width: 4px;
+  z-index: 1;
+  margin: 0;
   pointer-events: none;
   background: var(--ring);
 }
 
-.doc-content.resize-cursor {
+.doc-content .column-resize-handle {
+  top: 0;
+  right: -2px;
+  bottom: 0;
+  width: 4px;
+}
+
+.doc-content .row-resize-handle {
+  right: 0;
+  bottom: -2px;
+  left: 0;
+  height: 4px;
+}
+
+.doc-content.column-resize-cursor {
   cursor: col-resize;
+}
+
+.doc-content.row-resize-cursor {
+  cursor: row-resize;
+}
+
+/* The height a row is being dragged to, over its own. */
+.doc-content tr[style*="--row-height"] {
+  height: var(--row-height) !important;
 }
 
 /* Placeholder on an empty document. */

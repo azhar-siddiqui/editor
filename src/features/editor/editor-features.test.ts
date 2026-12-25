@@ -385,6 +385,19 @@ describe("word round trip", () => {
     expect(html.match(/<th[ >]/g)).toHaveLength(2);
   });
 
+  it("exports column widths and row heights", async () => {
+    const xml = await documentXml(
+      make(
+        '<table><tbody><tr style="height: 80px"><td rowspan="2" colwidth="156"><p>a</p></td><td colwidth="468"><p>b</p></td></tr><tr><td colwidth="468"><p>c</p></td></tr></tbody></table>',
+      ),
+    );
+    expect(xml).toMatch(/<w:gridCol w:w="2340"\/><w:gridCol w:w="7020"\/>/);
+    // The second row's only cell sits in the second column, under the merged one.
+    expect(xml.match(/<w:tcW[^>]*w:w="7020"/g)).toHaveLength(2);
+    expect(xml).toMatch(/<w:trHeight[^>]*w:val="1200"/);
+    expect(xml.match(/<w:trHeight/g)).toHaveLength(1);
+  });
+
   it("exports the start number of a numbered list", async () => {
     const xml = await documentXml(make('<ol start="3"><li><p>third</p></li></ol>'));
     expect(xml).toContain("third");
