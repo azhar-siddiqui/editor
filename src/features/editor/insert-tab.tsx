@@ -27,6 +27,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { toast } from "@/components/ui/toast";
+import { useTooltipTitle } from "@/hooks/use-user-settings";
 
 import { MarginTextForm } from "./margin-text-form";
 import { PageNumberMenu } from "./page-number-menu";
@@ -183,13 +184,14 @@ function InsertPopover({
   contentClassName = "w-72",
   children,
 }: InsertPopoverProps) {
+  const tooltipTitle = useTooltipTitle();
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger
         render={
           <Button
             variant="ghost"
-            title={tooltip}
+            title={tooltipTitle(tooltip)}
             aria-pressed={pressed}
             className={MENU_TRIGGER_CLASS}
           />

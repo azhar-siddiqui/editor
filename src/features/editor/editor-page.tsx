@@ -8,6 +8,7 @@ import {
   IconFolderOpen,
   IconLayoutSidebarRight,
   IconLayoutSidebarRightFilled,
+  IconMessageCircle,
   IconMinus,
   IconNumbers,
   IconPageBreak,
@@ -41,6 +42,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useRegisterCommands } from "@/hooks/use-command-registry";
+import { useUserSettings } from "@/hooks/use-user-settings";
 import { formatNumber, formatPercent } from "@/lib/format";
 import { isInDialog } from "@/lib/keyboard";
 
@@ -49,12 +51,13 @@ import { ZOOM_LEVELS } from "./document-presets";
 import { marginBands, pageVariant } from "./header-footer";
 import { HomeTab } from "./home-tab";
 import { InsertTab } from "./insert-tab";
-import { FileMenu, ReplaceDocumentDialog } from "./file-tab";
+import { FileBar, ReplaceDocumentDialog } from "./file-bar";
 import { FindBar, openFindBar } from "./find-bar";
 import { DesignTab, LayoutTab, ViewTab } from "./page-tabs";
 import { PageMarginBand } from "./page-margin-band";
 import { PropertiesPanel } from "./properties-panel";
 import { ShortcutKeys, ToolbarButton } from "./ribbon-controls";
+import { SettingsTab } from "./settings-tab";
 import { useDocumentEditor, type SaveStatus } from "./use-document-editor";
 import { useDocumentPrint } from "./use-document-print";
 import {
@@ -75,6 +78,7 @@ const RIBBON_TABS: { id: RibbonTab; label: string }[] = [
   { id: "design", label: "Design" },
   { id: "layout", label: "Layout" },
   { id: "view", label: "View" },
+  { id: "settings", label: "Settings" },
 ];
 
 export function EditorPage() {
@@ -134,9 +138,6 @@ function DocumentEditor({
             onClick={() => editor.chain().focus().redo().run()}
           />
         </div>
-        <div className="flex h-10 items-center self-end">
-          <FileMenu onPrint={(target) => void print(target)} word={word} />
-        </div>
         <TabsList variant="line" className="h-10 min-w-0 self-end">
           {RIBBON_TABS.map((tab) => (
             <TabsTrigger key={tab.id} value={tab.id} className="px-3">
@@ -169,6 +170,7 @@ function DocumentEditor({
       </header>
 
       <Ribbon editor={editor} snapshot={snapshot} orientation={orientation} />
+      <FileBar onPrint={(target) => void print(target)} word={word} />
       <ReplaceDocumentDialog word={word} />
 
       {status === "error" && (
@@ -243,6 +245,7 @@ function Ribbon({
           {tab.id === "design" && <DesignTab />}
           {tab.id === "layout" && <LayoutTab orientation={orientation} />}
           {tab.id === "view" && <ViewTab />}
+          {tab.id === "settings" && <SettingsTab />}
         </TabsContent>
       ))}
     </div>
@@ -582,6 +585,16 @@ function useEditorShortcuts(
         run: () => set({ panelOpen: !useDocumentSettings.getState().panelOpen }),
       },
       {
+        id: "editor-toggle-tooltips",
+        label: "Toggle tooltips",
+        icon: IconMessageCircle,
+        keywords: ["settings", "hints", "help"],
+        run: () => {
+          const settings = useUserSettings.getState();
+          settings.set({ tooltipsEnabled: !settings.tooltipsEnabled });
+        },
+      },
+      {
         id: "editor-insert-table",
         label: "Insert table",
         icon: IconTable,
@@ -632,6 +645,11 @@ function EditorSkeleton() {
         <Skeleton className="h-full w-80" />
         <Skeleton className="h-full w-56" />
         <Skeleton className="h-full flex-1" />
+      </div>
+      <div className="flex gap-2 border-b border-border px-3 py-1">
+        <Skeleton className="h-7 w-52" />
+        <Skeleton className="h-7 w-56" />
+        <Skeleton className="h-7 w-16" />
       </div>
       <div className="flex flex-1 justify-center bg-muted p-8">
         <Skeleton className="h-full w-full max-w-3xl bg-card" />
