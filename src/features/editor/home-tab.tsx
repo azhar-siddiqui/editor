@@ -74,7 +74,7 @@ export function HomeTab({ editor, snapshot }: { editor: Editor; snapshot: Editor
     <>
       <RibbonGroup label="Font">
         <RibbonRow>
-          <FontFamilySelect editor={editor} value={snapshot.fontFamily} />
+          <FontFamilySelect editor={editor} value={snapshot.fontFamily} className="grow" />
           <FontSizeInput editor={editor} value={snapshot.fontSize} className="ml-1" />
           <ToolbarButton
             label="Clear formatting"
@@ -253,10 +253,12 @@ function StyleGallery({ editor, active }: { editor: Editor; active: StyleId }) {
   // Set when a tile in the popup applies a style, so closing hands focus back to the page
   // instead of the chevron.
   const picked = useRef(false);
+  // The popup spans the whole gallery, not just the chevron that opens it.
+  const galleryRef = useRef<HTMLDivElement>(null);
   const apply = (style: StyleId) => editor.chain().focus().setDocumentStyle(style).run();
 
   return (
-    <div className="flex min-w-0 items-center gap-1.5">
+    <div ref={galleryRef} className="flex min-w-0 items-center gap-1.5">
       <div className="flex min-w-0 gap-1.5 overflow-hidden p-0.5">
         {PARAGRAPH_STYLES.map((style) => (
           <StyleTile
@@ -287,7 +289,8 @@ function StyleGallery({ editor, active }: { editor: Editor; active: StyleId }) {
           <TooltipContent>All styles</TooltipContent>
         </Tooltip>
         <PopoverContent
-          align="end"
+          anchor={galleryRef}
+          align="start"
           sideOffset={6}
           aria-label="All styles"
           finalFocus={() => {
@@ -295,7 +298,7 @@ function StyleGallery({ editor, active }: { editor: Editor; active: StyleId }) {
             picked.current = false;
             return false;
           }}
-          className="grid w-auto grid-cols-3 gap-1.5 p-1.5 sm:grid-cols-5"
+          className="grid w-(--anchor-width) min-w-72 grid-cols-[repeat(auto-fill,minmax(--spacing(22),1fr))] gap-1.5 p-1.5"
         >
           {PARAGRAPH_STYLES.map((style) => (
             <StyleTile
@@ -307,6 +310,7 @@ function StyleGallery({ editor, active }: { editor: Editor; active: StyleId }) {
                 apply(style.id);
                 setOpen(false);
               }}
+              className="w-full"
             />
           ))}
         </PopoverContent>
@@ -320,10 +324,12 @@ function StyleTile({
   style,
   active,
   onClick,
+  className,
 }: {
   style: StyleOption;
   active: boolean;
   onClick: () => void;
+  className?: string;
 }) {
   return (
     <Button
@@ -333,6 +339,7 @@ function StyleTile({
       className={cn(
         "h-14 w-22 shrink-0 flex-col items-stretch justify-center gap-1 border-border bg-card px-2 py-1 font-normal",
         "aria-pressed:border-primary aria-pressed:bg-primary/5 aria-pressed:ring-2 aria-pressed:ring-primary/25",
+        className,
       )}
     >
       <span
