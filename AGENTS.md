@@ -64,6 +64,34 @@ Work in this order. It keeps changes right the first time and keeps context (tok
 - Keep command output short: pipe through `tail`, `head` or `grep` rather than dumping full logs.
 - When compacting, keep: the approved plan, files changed and why, decisions the user made, open TODOs and failing checks. Drop: file contents, full command output and exploration dead ends.
 
+# Skills
+
+Skills live in `.claude/skills/`. `feature-plan`, `feature-build`, `feature-wrap` and `enforcing-solid-dry` are ours. The rest come from other people and are listed in `skills-lock.json`.
+
+**This file wins.** When a skill disagrees with `AGENTS.md`, follow this project and ignore that part of the skill. In particular:
+
+- **All UI is built with shadcn.** For any UI work, load the `shadcn` skill as well as any design skill. `ui-ux-pro-max` and `frontend-design` help decide what a screen needs; `shadcn` decides which component to use and how to write it. When they disagree, follow this file first, then `shadcn`, then the design skill.
+- `shadcn`: run its commands from the repo root, where `components.json` is, with `vpx shadcn`, which uses the version locked in `pnpm-lock.yaml`. Never use `npx shadcn@latest`; it downloads unreviewed code. Start with `vpx shadcn info --json`, because we removed the skill's own automatic call. UI primitives are in `src/components/ui/`, imported as `@/components/ui/*`. Add components only from the official `@shadcn` registry unless a person approves another source, and read them with `--view` first. Never run `init`, `apply` or `add --overwrite` unless a person asks; they can replace our tokens and components.
+- `frontend-design`: use it for layout, hierarchy and wording. Colors, fonts, radius and spacing come from the Design System below, not from the skill.
+- `ui-ux-pro-max`: use it to look up UX, accessibility, form, table and chart advice, e.g. `python3 -B .claude/skills/ui-ux-pro-max/scripts/search.py "keyboard shortcuts" --domain ux` from the repo root (or `--stack shadcn`, `--stack react`). Its searches stay on this computer. Never use `--design-system`, `--persist`, `--tokens` or `--force`: we already have a design system. Ignore its palettes, fonts, icon sets, GSAP and landing-page advice. Its `--stack shadcn` results mix in advice for other setups, so translate it to ours:
+  - Composition: the `render` prop, never `asChild`. `Accordion` takes `multiple`, not `type` or `collapsible`.
+  - Commands: `vpx shadcn` as above, never the `npx shadcn@latest` it prints.
+  - Chart colors: `var(--chart-1)` and the other tokens, never the hex values in its examples.
+- `enforcing-solid-dry`: use it when writing, refactoring or reviewing code. Its "Rule of Three" gives way to our rule for UI: extract a pattern once it repeats in 2+ features. Its refactoring advice covers only code the plan names.
+- `karpathy-guidelines`: use it with `enforcing-solid-dry` when writing, refactoring or reviewing code, to keep changes small and checked. Its "no abstractions for single-use code" does not override the Design System: Tauri wrappers, shared `format.ts` helpers and `ui/` components are still required. Ask questions and get plans approved as described in Agent Workflow above.
+- Example code in a skill is not project code. Before writing an example or using one, check this repo for the real API and adapt it to the Design System. Today, toasts are `toast.add({ title, type })` from `@/components/ui/toast` (never Sonner or `toast.success()`), and `cn` is imported from `"cn"`.
+
+**Skills cannot run commands by themselves.** `.claude/settings.json` turns off commands that run while a skill loads, blocks unpinned `shadcn` downloads, and asks a person before `shadcn` or `skills` commands. Do not loosen these settings or work around them.
+
+Adding a skill, only when a person asks:
+
+1. Run `pnpm dlx skills add <owner>/<repo> --skill <name> --agent claude-code` from the repo root. Don't copy the folder by hand: `vite.config.ts` reads `skills-lock.json` to leave installed skills out of lint and format.
+2. Read its `SKILL.md` and scripts, and the installer's security results, before using it. Skills run with the agent's permissions. Tell the person about any alert.
+3. If it disagrees with this file, add a line to the list above.
+4. Run `vp check`. When a person approves the commit, commit the skill folder and `skills-lock.json` together.
+
+Never edit an installed skill, because updates overwrite it. One exception, approved by a person: in `shadcn/SKILL.md` we removed the `allowed-tools` line and the automatic `npx shadcn@latest info` call, because they run unreviewed code. Remove them again after every `shadcn` skill update. Update with `pnpm dlx skills update <name>` and remove with `pnpm dlx skills remove <name>`, so `skills-lock.json` stays right.
+
 # Design System
 
 This is a desktop document editor (Tauri 2 + React 19, Tiptap/ProseMirror) with Word import/export. Every screen must look like part of one product. These rules apply to all UI code; most of them are enforced by `vp check` (see **Guardrails** below).

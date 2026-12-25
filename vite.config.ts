@@ -5,6 +5,16 @@ const host = process.env.TAURI_DEV_HOST;
 
 import tailwindcss from "@tailwindcss/vite";
 import path from "path";
+import skillsLock from "./skills-lock.json" with { type: "json" };
+
+/**
+ * Skills from other people, listed by `skills add` in skills-lock.json. Their files stay as
+ * upstream wrote them, so they are not linted or formatted. Our own skills still are.
+ */
+const installedSkills = Object.keys(skillsLock.skills).flatMap((name) => [
+  `.claude/skills/${name}/**`,
+  `.agents/skills/${name}/**`,
+]);
 
 /** Imports that bypass the design system or the app's wrappers. */
 function restrictedImports({ allowTauri = false } = {}) {
@@ -53,9 +63,11 @@ function restrictedImports({ allowTauri = false } = {}) {
 export default defineConfig(() => ({
   plugins: lazyPlugins(() => [react(), tailwindcss()]),
 
+  fmt: { ignorePatterns: [...installedSkills] },
+
   // Guardrails — see "Design System" in AGENTS.md. Run with `vp check`.
   lint: {
-    ignorePatterns: ["dist/**", "src-tauri/**"],
+    ignorePatterns: ["dist/**", "src-tauri/**", ...installedSkills],
     jsPlugins: ["./lint/design-system.js"],
     plugins: ["typescript", "unicorn", "oxc", "react", "jsx-a11y", "import"],
     categories: { correctness: "error" },
