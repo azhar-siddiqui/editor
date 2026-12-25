@@ -21,6 +21,7 @@ import {
 import { FindReplace } from "./find-replace";
 import { FitTableView } from "./fit-table-view";
 import { PageBreak, PageLayout, PageNumberField, SectionBreak } from "./page-layout";
+import { TableResize } from "./table-resize";
 
 /** Paragraph variants that aren't headings ("Title", "Quote", …). */
 type BlockStyle = Exclude<StyleId, "normal" | `heading-${HeadingLevel}`>;
@@ -475,7 +476,9 @@ export function createExtensions() {
     TaskList,
     TaskItem.configure({ nested: true }),
     Image.configure({ allowBase64: true }),
-    TableKit.configure({ table: { resizable: true, View: FitTableView } }),
+    // TableResize replaces the built-in column resizer, which only knows px-wide tables.
+    TableKit.configure({ table: { resizable: false, View: FitTableView } }),
+    TableResize,
     CharacterCount,
     Placeholder.configure({ placeholder: "Start writing…" }),
     DocumentStyles,

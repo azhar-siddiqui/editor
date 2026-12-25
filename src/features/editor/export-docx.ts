@@ -7,6 +7,7 @@ import {
   Footer,
   Header,
   HeadingLevel,
+  HeightRule,
   NumberFormat,
   ImageRun,
   ImportedXmlComponent,
@@ -46,6 +47,7 @@ import {
   type PageNumberFormatId,
   type PageNumberStyleId,
 } from "./document-presets";
+import { columnShares, type ColumnWidth } from "./fit-table-view";
 import {
   pageNumberTokens,
   tokenMarks,
@@ -601,12 +603,35 @@ function convertTable(node: JSONContent, ctx: Context) {
       (row.content ?? []).reduce((n, cell) => n + ((cell.attrs?.colspan as number) || 1), 0),
     ),
   );
-  const columnWidth = Math.floor(twips(ctx.contentWidth) / columns);
+  const stored: ColumnWidth[] = (rows[0]?.content ?? []).flatMap((cell) =>
+    Array.from(
+      { length: (cell.attrs?.colspan as number) || 1 },
+      (_, i) => (cell.attrs?.colwidth as number[] | null | undefined)?.[i] || null,
+    ),
+  );
+  const columnWidths = columnShares(
+    Array.from({ length: columns }, (_, i) => stored[i] ?? null),
+  ).map((share) => Math.floor(twips(ctx.contentWidth) * share));
+  /** For each column, how many more rows a cell from above covers. */
+  const covered = columnWidths.map(() => 0);
+  /** Finds the columns of a row's cells, skipping those covered from above; returns their widths. */
+  const cellWidths = (row: JSONContent) => {
+    let column = 0;
+    const widths = (row.content ?? []).map((cell) => {
+      while ((covered[column] ?? 0) > 0) column += 1;
+      const start = column;
+      column += (cell.attrs?.colspan as number) || 1;
+      covered.fill((cell.attrs?.rowspan as number) || 1, start, column);
+      return columnWidths.slice(start, column).reduce((sum, width) => sum + width, 0);
+    });
+    covered.forEach((left, i) => (covered[i] = Math.max(0, left - 1)));
+    return widths;
+  };
   const border = { style: BorderStyle.SINGLE, size: 4, color: "D4D4D8" };
 
   return new Table({
     width: { size: twips(ctx.contentWidth), type: WidthType.DXA },
-    columnWidths: Array.from({ length: columns }, () => columnWidth),
+    columnWidths,
     borders: {
       top: border,
       bottom: border,
@@ -615,32 +640,33 @@ function convertTable(node: JSONContent, ctx: Context) {
       insideHorizontal: border,
       insideVertical: border,
     },
-    rows: rows.map(
-      (row) =>
-        new TableRow({
-          children: (row.content ?? []).map((cell) => {
-            const header = cell.type === "tableHeader";
-            const span = (cell.attrs?.colspan as number) || 1;
-            const children = convertBlocks(
-              cell.content,
-              header ? { ...ctx, runBase: { bold: true } } : ctx,
-            );
-            return new TableCell({
-              columnSpan: span,
-              rowSpan: (cell.attrs?.rowspan as number) || 1,
-              width: { size: columnWidth * span, type: WidthType.DXA },
-              margins: { top: 80, bottom: 80, left: 120, right: 120 },
-              ...(header && {
-                shading: { type: ShadingType.CLEAR, fill: "F4F4F5", color: "auto" },
-              }),
-              children: children.length > 0 ? children : [new Paragraph({})],
-            });
-          }),
-          // Leave it out rather than false: readers like mammoth treat any <w:tblHeader> as on.
-          tableHeader:
-            (row.content ?? []).every((cell) => cell.type === "tableHeader") || undefined,
+    rows: rows.map((row) => {
+      const widths = cellWidths(row);
+      const height = row.attrs?.height as number | null | undefined;
+      return new TableRow({
+        ...(height && { height: { value: twips(height), rule: HeightRule.ATLEAST } }),
+        children: (row.content ?? []).map((cell, i) => {
+          const header = cell.type === "tableHeader";
+          const span = (cell.attrs?.colspan as number) || 1;
+          const children = convertBlocks(
+            cell.content,
+            header ? { ...ctx, runBase: { bold: true } } : ctx,
+          );
+          return new TableCell({
+            columnSpan: span,
+            rowSpan: (cell.attrs?.rowspan as number) || 1,
+            width: { size: widths[i] ?? 0, type: WidthType.DXA },
+            margins: { top: 80, bottom: 80, left: 120, right: 120 },
+            ...(header && {
+              shading: { type: ShadingType.CLEAR, fill: "F4F4F5", color: "auto" },
+            }),
+            children: children.length > 0 ? children : [new Paragraph({})],
+          });
         }),
-    ),
+        // Leave it out rather than false: readers like mammoth treat any <w:tblHeader> as on.
+        tableHeader: (row.content ?? []).every((cell) => cell.type === "tableHeader") || undefined,
+      });
+    }),
   });
 }
 

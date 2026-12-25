@@ -41,6 +41,9 @@ export const pageLayoutKey = new PluginKey<PageLayoutState>("pageLayout");
 /** Transaction meta that sends the section geometry to the plugin. */
 export const SECTION_GEOMETRY_META = "sectionGeometry";
 
+/** Transaction meta that asks for a new layout when blocks changed size but the text didn't. */
+export const RELAYOUT_META = "relayout";
+
 function insetDecorations(doc: ProseMirrorNode, geometry: SectionGeometry | null) {
   if (!geometry || (geometry.inset.portrait === 0 && geometry.inset.landscape === 0))
     return DecorationSet.empty;
