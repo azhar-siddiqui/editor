@@ -35,6 +35,7 @@ import {
   RibbonRow,
   ShortcutKeys,
 } from "./ribbon-controls";
+import { PageBordersMenu, PageColorMenu, WatermarkMenu } from "./page-background-menus";
 import { PageMarginsMenu } from "./page-margins-menu";
 import { PageSizeMenu } from "./page-size-menu";
 import type { PageOrientation } from "./use-page-orientation";
@@ -128,6 +129,13 @@ export function DesignTab() {
             options={PARAGRAPH_SPACINGS}
             onChange={(next) => set({ paragraphSpacing: next })}
           />
+        </RibbonRow>
+      </RibbonGroup>
+      <RibbonGroup label="Page background">
+        <RibbonRow>
+          <WatermarkMenu />
+          <PageColorMenu />
+          <PageBordersMenu />
         </RibbonRow>
       </RibbonGroup>
     </>

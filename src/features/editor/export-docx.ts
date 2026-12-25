@@ -9,9 +9,13 @@ import {
   HeadingLevel,
   NumberFormat,
   ImageRun,
+  ImportedXmlComponent,
   LevelFormat,
   LineRuleType,
   Packer,
+  PageBorderDisplay,
+  PageBorderOffsetFrom,
+  PageBorderZOrder,
   PageBreak,
   PageNumber,
   PageOrientation,
@@ -29,13 +33,16 @@ import {
   type ParagraphChild,
 } from "docx";
 
+import { hexColor } from "./css-color";
 import {
   BULLET_FORMATS,
   FONT_WEIGHT_NAMES,
   MARGIN_ALIGNMENTS,
   NUMBERING_FORMATS,
+  PAGE_BORDERS,
   type BulletId,
   type NumberingId,
+  type PageBorderId,
   type PageNumberFormatId,
   type PageNumberStyleId,
 } from "./document-presets";
@@ -46,6 +53,12 @@ import {
   type MarginLine,
   type MarginToken,
 } from "./header-footer";
+import {
+  escapeXml,
+  PAGE_BORDER_INSET,
+  WATERMARK_OPACITY,
+  watermarkSize,
+} from "./page-background-shapes";
 
 /**
  * Converts the editor's document to a Word file. Covers everything the editor can make: styles,
@@ -73,6 +86,9 @@ export interface DocxSetup {
   pageColor?: string | null;
   textColor?: string | null;
   accentColor?: string | null;
+  /** Design › Page background; left out or "" for no watermark. */
+  watermark?: string;
+  pageBorder?: PageBorderId;
   /** Insert › Header & footer and page numbers; left out for none. */
   headerFooter?: {
     margins: MarginBands;
@@ -195,121 +211,6 @@ function fontName(stack: string) {
       ?.trim()
       .replace(/^["']|["']$/g, "") ?? "";
   return first.replace(/\s+Variable$/i, "") || "Calibri";
-}
-
-const colorCache = new Map<string, string>();
-
-/**
- * Resolves any CSS color (tokens, color-mix, oklch) to a hex Word understands, using the light
- * palette as printed on paper. Translucent colors are blended onto white.
- */
-function hexColor(css: string): string {
-  const cached = colorCache.get(css);
-  if (cached) return cached;
-
-  const root = document.documentElement;
-  const wasDark = root.classList.contains("dark");
-  // Read the light palette; style is recomputed synchronously, so nothing repaints.
-  if (wasDark) root.classList.remove("dark");
-  const probe = document.createElement("span");
-  probe.style.color = css;
-  document.body.append(probe);
-  const computed = getComputedStyle(probe).color;
-  probe.remove();
-  if (wasDark) root.classList.add("dark");
-
-  let hex = parseCssColor(computed) ?? "000000";
-  const canvas = hex === "000000" && !isBlack(computed) ? document.createElement("canvas") : null;
-  if (canvas) canvas.width = canvas.height = 1;
-  const context = canvas?.getContext("2d", { willReadFrequently: true });
-  if (context) {
-    context.fillStyle = "#fff";
-    context.fillRect(0, 0, 1, 1);
-    context.fillStyle = computed;
-    context.fillRect(0, 0, 1, 1);
-    const [r = 0, g = 0, b = 0] = context.getImageData(0, 0, 1, 1).data;
-    hex = [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("");
-  }
-  colorCache.set(css, hex);
-  return hex;
-}
-
-const isBlack = (css: string) => parseCssColor(css) === "000000";
-
-const toHex = (channels: number[]) =>
-  channels
-    .map((v) =>
-      Math.round(Math.min(1, Math.max(0, v)) * 255)
-        .toString(16)
-        .padStart(2, "0"),
-    )
-    .join("");
-
-/** sRGB (0–1, already gamma-encoded) blended onto white by alpha. */
-const onWhite = (rgb: number[], alpha: number) => rgb.map((v) => v * alpha + (1 - alpha));
-
-const gamma = (v: number) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
-
-function oklabToSrgb(l: number, a: number, b: number) {
-  const l_ = (l + 0.3963377774 * a + 0.2158037573 * b) ** 3;
-  const m_ = (l - 0.1055613458 * a - 0.0638541728 * b) ** 3;
-  const s_ = (l - 0.0894841775 * a - 1.291485548 * b) ** 3;
-  return [
-    4.0767416621 * l_ - 3.3077115913 * m_ + 0.2309699292 * s_,
-    -1.2684380046 * l_ + 2.6097574011 * m_ - 0.3413193965 * s_,
-    -0.0041960863 * l_ - 0.7034186147 * m_ + 1.707614701 * s_,
-  ].map(gamma);
-}
-
-/**
- * A computed CSS color (hex, rgb(), color(srgb), oklab(), oklch()) as hex on white, or null when
- * the syntax isn't one of these. Done in code because older WebKit canvases can't parse oklch.
- */
-function parseCssColor(css: string): string | null {
-  const value = css.trim().toLowerCase();
-  const hexMatch = /^#([0-9a-f]{3}|[0-9a-f]{6})$/.exec(value);
-  if (hexMatch) {
-    const digits = hexMatch[1]!;
-    return digits.length === 3 ? digits.replace(/./g, "$&$&") : digits;
-  }
-  const fn = /^([a-z]+)\((.*)\)$/.exec(value);
-  if (!fn) return null;
-  const [, name = "", body = ""] = fn;
-  const [channelPart = "", alphaPart] = body.replace(/,/g, " ").split("/");
-  const parts = channelPart.trim().split(/\s+/);
-  const num = (part: string | undefined, percentScale = 1) => {
-    if (!part || part === "none") return 0;
-    return part.endsWith("%") ? (Number.parseFloat(part) / 100) * percentScale : Number(part);
-  };
-  // rgba(r, g, b, a) carries the alpha as a fourth channel.
-  const alphaText = alphaPart?.trim() ?? (parts.length === 4 ? parts.pop() : undefined);
-  const alpha = alphaText === undefined ? 1 : num(alphaText, 1);
-  if (Number.isNaN(alpha)) return null;
-
-  let rgb: number[];
-  switch (name) {
-    case "rgb":
-    case "rgba":
-      rgb = parts.slice(0, 3).map((part) => num(part, 255) / 255);
-      break;
-    case "color":
-      if (parts[0] !== "srgb") return null;
-      rgb = parts.slice(1, 4).map((part) => num(part, 1));
-      break;
-    case "oklab":
-      rgb = oklabToSrgb(num(parts[0], 1), num(parts[1], 0.4), num(parts[2], 0.4));
-      break;
-    case "oklch": {
-      const chroma = num(parts[1], 0.4);
-      const hue = (num(parts[2]) * Math.PI) / 180;
-      rgb = oklabToSrgb(num(parts[0], 1), chroma * Math.cos(hue), chroma * Math.sin(hue));
-      break;
-    }
-    default:
-      return null;
-  }
-  if (rgb.length !== 3 || rgb.some(Number.isNaN)) return null;
-  return toHex(onWhite(rgb, alpha));
 }
 
 interface ImageInfo {
@@ -765,6 +666,63 @@ const PAGE_NUMBER_FORMAT: Record<
   "upper-roman": NumberFormat.UPPER_ROMAN,
 };
 
+/** CSS px → points. */
+const points = (px: number) => Math.round(px * 7.5) / 10;
+
+/** A watermark the way Word makes one: WordArt behind the text, anchored in the header. */
+function watermarkRun(text: string, width: number, height: number) {
+  const { fontSize, length } = watermarkSize(text, width, height);
+  return ImportedXmlComponent.fromXmlString(
+    `<w:r><w:pict>
+<v:shapetype id="_x0000_t136" coordsize="21600,21600" o:spt="136" adj="10800" path="m@7,l@8,m@5,21600l@6,21600e"><v:formulas><v:f eqn="sum #0 0 10800"/><v:f eqn="prod #0 2 1"/><v:f eqn="sum 21600 0 @1"/><v:f eqn="sum 0 0 @2"/><v:f eqn="sum 21600 0 @3"/><v:f eqn="if @0 @3 0"/><v:f eqn="if @0 21600 @1"/><v:f eqn="if @0 0 @2"/><v:f eqn="if @0 @4 21600"/></v:formulas><v:path textpathok="t" o:connecttype="none"/><v:textpath on="t" fitshape="t"/></v:shapetype>
+<v:shape id="PowerPlusWaterMarkObject" o:spid="_x0000_s2049" type="#_x0000_t136" style="position:absolute;margin-left:0;margin-top:0;width:${points(length)}pt;height:${points(fontSize)}pt;rotation:315;z-index:-251658752;mso-position-horizontal:center;mso-position-horizontal-relative:page;mso-position-vertical:center;mso-position-vertical-relative:page" o:allowincell="f" fillcolor="#${hexColor("var(--muted-foreground)")}" stroked="f"><v:fill opacity="${WATERMARK_OPACITY}"/><v:textpath style="font-family:&quot;Arial&quot;;font-size:1pt;font-weight:bold" string="${escapeXml(text)}"/></v:shape>
+</w:pict></w:r>`.replace(/\n/g, ""),
+    // docx writes imported XML like any run, but its types only list its own classes.
+  ) as unknown as ParagraphChild;
+}
+
+/** A header with nothing but the watermark, too low to push the text down. */
+const watermarkParagraph = (watermark: ParagraphChild) =>
+  new Paragraph({
+    spacing: { before: 0, after: 0, line: 20, lineRule: LineRuleType.EXACT },
+    children: [watermark],
+  });
+
+const WORD_BORDERS: Record<
+  Exclude<PageBorderId, "none">,
+  (typeof BorderStyle)[keyof typeof BorderStyle]
+> = {
+  thin: BorderStyle.SINGLE,
+  thick: BorderStyle.SINGLE,
+  double: BorderStyle.DOUBLE,
+  dashed: BorderStyle.DASHED,
+  dotted: BorderStyle.DOTTED,
+};
+
+/** Word's page borders, measured from the page's edge and drawn behind the text. */
+function wordPageBorders(id: PageBorderId | undefined) {
+  const preset = PAGE_BORDERS.find((border) => border.id === id);
+  if (!preset) return undefined;
+  const line = {
+    style: WORD_BORDERS[preset.id],
+    // Eighths of a point.
+    size: Math.round(points(preset.width) * 8),
+    space: points(PAGE_BORDER_INSET),
+    color: hexColor("var(--card-foreground)"),
+  };
+  return {
+    pageBorders: {
+      display: PageBorderDisplay.ALL_PAGES,
+      offsetFrom: PageBorderOffsetFrom.PAGE,
+      zOrder: PageBorderZOrder.BACK,
+    },
+    pageBorderTop: line,
+    pageBorderRight: line,
+    pageBorderBottom: line,
+    pageBorderLeft: line,
+  };
+}
+
 /**
  * Word headers (or footers) for the first, odd and even pages. A kind of page that needs its own
  * but has nothing on it gets an empty one, so it doesn't fall back to another kind's.
@@ -777,15 +735,23 @@ function bandParts(
   make: (paragraph: Paragraph) => Header | Footer,
   /** Only the document's first section has a first-page header. */
   firstSection: boolean,
+  /** Goes in every kind of page's header. */
+  watermark?: ParagraphChild,
 ) {
   const { margins, oddEven } = setup;
   const differentFirst = setup.differentFirst && firstSection;
   const line = (variant: keyof MarginBands) => margins[variant][band];
-  if (!line("odd") && !(differentFirst && line("first")) && !(oddEven && line("even")))
+  if (
+    !watermark &&
+    !line("odd") &&
+    !(differentFirst && line("first")) &&
+    !(oddEven && line("even"))
+  )
     return undefined;
   const part = (variant: keyof MarginBands) => {
     const content = line(variant);
-    return make(content ? marginParagraph(content, contentWidth, bodyFont) : new Paragraph({}));
+    if (content) return make(marginParagraph(content, contentWidth, bodyFont, watermark));
+    return make(watermark ? watermarkParagraph(watermark) : new Paragraph({}));
   };
   return {
     default: part("odd"),
@@ -798,9 +764,14 @@ function bandParts(
  * A header or footer line as one paragraph: left text, then a tab to a center stop and a tab to
  * a right stop, the way Word's own header layout works. Page numbers become fields.
  */
-function marginParagraph(line: MarginLine, contentWidth: number, bodyFont: string) {
+function marginParagraph(
+  line: MarginLine,
+  contentWidth: number,
+  bodyFont: string,
+  watermark?: ParagraphChild,
+) {
   const run = { size: halfPoints(12), color: hexColor("var(--muted-foreground)") };
-  const children: ParagraphChild[] = [];
+  const children: ParagraphChild[] = watermark ? [watermark] : [];
   MARGIN_ALIGNMENTS.forEach((align, index) => {
     if (index > 0) children.push(new TextRun({ ...run, children: [new Tab()] }));
     children.push(...tokenRuns(line[align], run, bodyFont));
@@ -878,6 +849,10 @@ export async function exportDocx(setup: DocxSetup): Promise<Blob> {
     });
 
   const headerFooter = setup.headerFooter;
+  const watermark = setup.watermark
+    ? watermarkRun(setup.watermark, setup.width, setup.height)
+    : undefined;
+  const borders = wordPageBorders(setup.pageBorder);
 
   const document = new Document({
     title: setup.title,
@@ -1018,16 +993,17 @@ export async function exportDocx(setup: DocxSetup): Promise<Blob> {
       const body = bodies[index] ?? [];
       const width = widthOf(group.landscape);
       const firstSection = index === 0;
-      const headers =
-        headerFooter &&
-        bandParts(
-          headerFooter,
-          "header",
-          width,
-          ctx.bodyFont,
-          (p) => new Header({ children: [p] }),
-          firstSection,
-        );
+      const headers = headerFooter
+        ? bandParts(
+            headerFooter,
+            "header",
+            width,
+            ctx.bodyFont,
+            (p) => new Header({ children: [p] }),
+            firstSection,
+            watermark,
+          )
+        : watermark && { default: new Header({ children: [watermarkParagraph(watermark)] }) };
       const footers =
         headerFooter &&
         bandParts(
@@ -1042,6 +1018,7 @@ export async function exportDocx(setup: DocxSetup): Promise<Blob> {
         properties: {
           ...(firstSection && headerFooter?.differentFirst && { titlePage: true }),
           page: {
+            ...(borders && { borders }),
             // Word wants the portrait size plus the orientation.
             size: {
               width: twips(portrait.width),

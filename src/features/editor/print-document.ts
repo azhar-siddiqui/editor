@@ -8,8 +8,15 @@
  * print sheet (needs the `core:webview:allow-print` capability); it returns a promise there.
  */
 
-import { MARGIN_ALIGNMENTS, type Orientation, type PageNumberStyleId } from "./document-presets";
+import { hexColor } from "./css-color";
+import {
+  MARGIN_ALIGNMENTS,
+  type Orientation,
+  type PageBorderId,
+  type PageNumberStyleId,
+} from "./document-presets";
 import { tokenMarks, type MarginBands, type MarginToken } from "./header-footer";
+import { pageBackgroundImage } from "./page-background-shapes";
 import { PAGE_NUMBER_FIELD_SELECTOR } from "./page-layout";
 
 const ROOT_ID = "doc-print-root";
@@ -31,6 +38,9 @@ export interface PrintSetup {
   marginRight: number;
   /** Design tab variables: --doc-heading-color, --doc-body-font, … */
   variables: Record<string, string>;
+  /** Design › Page background; "" for no watermark. */
+  watermark: string;
+  pageBorder: PageBorderId;
   /** Insert › Header & footer for each kind of page; null where a band is empty. */
   margins: MarginBands;
   /** Distance from the page edge to the header and the footer, in CSS pixels. */
@@ -116,6 +126,50 @@ function marginBoxes({ header, footer }: MarginBands["odd"], setup: PrintSetup) 
     .join(" ");
 }
 
+/** Whether @page can draw the page background: engines with margin boxes, so not WebKit. */
+const DRAWS_PAGE_BACKGROUND = "CSSMarginRule" in window;
+
+/** The watermark and border for a sheet of this size, or null without either. */
+function backgroundImage(setup: PrintSetup, { width, height }: { width: number; height: number }) {
+  return pageBackgroundImage(
+    { width, height, watermark: setup.watermark, border: setup.pageBorder },
+    {
+      watermark: `#${hexColor("var(--muted-foreground)")}`,
+      border: `#${hexColor("var(--card-foreground)")}`,
+    },
+  );
+}
+
+/**
+ * The page background in a named page's rule. Page content is clipped to the text area, so the
+ * watermark and border hang from the top left corner's margin box, which may cover the sheet.
+ */
+function pageBackgroundRules(setup: PrintSetup, orientation: Orientation) {
+  const color = setup.variables["--doc-page-color"];
+  const image = backgroundImage(setup, setup.sizes[orientation]);
+  return [
+    color ? `background-color: #${hexColor(color)};` : "",
+    image
+      ? `@top-left-corner { content: ${image}; z-index: -1; text-align: left; vertical-align: top; line-height: 0; white-space: nowrap; }`
+      : "",
+  ].join(" ");
+}
+
+/**
+ * WebKit has no margin boxes or page backgrounds. It prints the document as one long strip cut
+ * into sheets, so there the background goes on <html> and repeats with every sheet.
+ */
+function stripBackground(setup: PrintSetup) {
+  const image = backgroundImage(setup, setup);
+  return [
+    setup.variables["--doc-page-color"],
+    // WebKit lays the strip out at its own scale; its width is always one sheet's.
+    image && `${image} 0 0 / 100% auto repeat-y`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
 function pageRules(setup: PrintSetup) {
   const { margins } = setup;
   const size = `size: ${setup.width}px ${setup.height}px; margin: ${setup.marginTop}px ${setup.marginRight}px ${setup.marginBottom}px ${setup.marginLeft}px;`;
@@ -129,7 +183,7 @@ function pageRules(setup: PrintSetup) {
     // Named pages for sections (Layout › Orientation): each block asks for its section's.
     ...(["portrait", "landscape"] as const).map(
       (orientation) =>
-        `@page doc-${orientation} { size: ${setup.sizes[orientation].width}px ${setup.sizes[orientation].height}px; }`,
+        `@page doc-${orientation} { size: ${setup.sizes[orientation].width}px ${setup.sizes[orientation].height}px; ${pageBackgroundRules(setup, orientation)} }`,
     ),
   ].join("\n");
 }
@@ -174,15 +228,28 @@ export function preparePrint(setup: PrintSetup) {
 
   root.replaceChildren(page, content);
   for (const [name, value] of Object.entries(setup.variables)) root.style.setProperty(name, value);
-  // The page color goes on <html>, whose background fills the whole sheet (editor.css).
-  const pageColor = setup.variables["--doc-page-color"];
-  if (pageColor) document.documentElement.style.setProperty("--doc-print-page-color", pageColor);
-  else document.documentElement.style.removeProperty("--doc-print-page-color");
+  const background = DRAWS_PAGE_BACKGROUND ? "" : stripBackground(setup);
+  if (background) document.documentElement.style.setProperty("--doc-print-background", background);
+  else document.documentElement.style.removeProperty("--doc-print-background");
+}
+
+/** Kept so WebKit doesn't drop the loaded image before it prints. */
+let stripImage: HTMLImageElement | null = null;
+
+/** WebKit prints without waiting for images that only the printout uses, so load it first. */
+async function loadStripImage(setup: PrintSetup) {
+  const image = DRAWS_PAGE_BACKGROUND ? null : backgroundImage(setup, setup);
+  stripImage = image ? new Image() : null;
+  if (!image || !stripImage) return;
+  stripImage.src = image.slice('url("'.length, -'")'.length);
+  // Print without the background rather than not at all.
+  await stripImage.decode().catch(() => undefined);
 }
 
 /** Opens the system print dialog for the document. */
 export async function printDocument(setup: PrintSetup) {
   preparePrint(setup);
+  await loadStripImage(setup);
 
   // The browser and macOS use the page title as the PDF's file name.
   // Tauri's native print sheet may not fire afterprint, so also restore once print() returns.

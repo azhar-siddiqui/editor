@@ -38,6 +38,8 @@ export function useDocumentPrint(editor: Editor) {
   const page = usePageGeometry();
   const variables = useDocumentVariables();
   const headerFooter = useHeaderFooter();
+  const watermark = useDocumentSettings((s) => s.watermark);
+  const pageBorder = useDocumentSettings((s) => s.pageBorder);
   const margins = {
     margins: marginBands(headerFooter),
     headerOffset: bandOffset(
@@ -65,6 +67,8 @@ export function useDocumentPrint(editor: Editor) {
     title: documentTitle(editor),
     ...page,
     variables,
+    watermark,
+    pageBorder,
     ...margins,
     fieldLabels: fieldLabels(),
   }));
@@ -74,6 +78,8 @@ export function useDocumentPrint(editor: Editor) {
       title: documentTitle(editor),
       ...page,
       variables,
+      watermark,
+      pageBorder,
       ...margins,
       fieldLabels: fieldLabels(),
     });
