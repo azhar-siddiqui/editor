@@ -143,7 +143,7 @@
 }
 
 /* Font weights from the Style picker (Light, Medium, Black, …), set on text runs. */
-.doc-content [data-font-weight] {
+:is(.doc-content, .doc-margin-band) [data-font-weight] {
   font-weight: var(--font-weight);
 }
 
@@ -180,7 +180,7 @@
   text-underline-offset: 0.2em;
 }
 
-.doc-content code {
+:is(.doc-content, .doc-margin-band) code {
   font-family: ui-monospace, monospace;
   font-size: 0.875em;
   padding: 0.1em 0.3em;
@@ -188,7 +188,7 @@
   background: var(--muted);
 }
 
-.doc-content mark {
+:is(.doc-content, .doc-margin-band) mark {
   color: inherit;
   border-radius: 0.15em;
   padding: 0 0.1em;
@@ -466,7 +466,7 @@
    export use the stored color. */
 @supports (color: oklch(from red l c h)) {
   @media screen {
-    .dark .doc-content [style*="--text-color"] {
+    .dark :is(.doc-content, .doc-margin-band) [style*="--text-color"] {
       color: oklch(from var(--text-color) max(l, 0.8) c h) !important;
     }
   }
@@ -598,6 +598,24 @@
 /* Header and footer text in the page margins (page-margin-band.tsx). */
 .doc-margin-band {
   font-family: var(--doc-body-font);
+}
+
+/* The header or footer being edited (margin-band-editor.tsx): one line, like the drawn band. */
+.doc-margin-editor .ProseMirror {
+  min-width: 1px;
+  white-space: pre;
+}
+
+.doc-margin-editor [data-margin-field]::before {
+  content: var(--margin-page);
+}
+
+.doc-margin-editor [data-margin-field="pages"]::before {
+  content: var(--margin-pages);
+}
+
+.doc-margin-editor [data-margin-field].ProseMirror-selectednode {
+  outline: 1px solid var(--ring);
 }
 
 /* Printing: only the print-only copy filled by print-document.ts is printed. */

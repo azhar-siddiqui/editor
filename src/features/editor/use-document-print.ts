@@ -5,14 +5,14 @@ import { toast } from "@/components/ui/toast";
 import { isInDialog } from "@/lib/keyboard";
 
 import { preparePrint, printDocument, type PrintSetup } from "./print-document";
-import { hasOddEvenPages, marginBands } from "./header-footer";
+import { bandLinePx, bandOffset, hasOddEvenPages, marginBands } from "./header-footer";
 import { PAGE_NUMBER_FIELD_SELECTOR } from "./page-layout";
 import {
   useDocumentSettings,
   useDocumentVariables,
   useHeaderFooter,
-  usePageGeometry,
 } from "./use-document-settings";
+import { usePageGeometry } from "./use-page-geometry";
 
 /**
  * The name for exported files: the name the user gave the document, or else its first heading
@@ -40,6 +40,16 @@ export function useDocumentPrint(editor: Editor) {
   const headerFooter = useHeaderFooter();
   const margins = {
     margins: marginBands(headerFooter),
+    headerOffset: bandOffset(
+      headerFooter.headerFromTopMm,
+      page.marginTop,
+      bandLinePx(headerFooter, "header"),
+    ),
+    footerOffset: bandOffset(
+      headerFooter.footerFromBottomMm,
+      page.marginBottom,
+      bandLinePx(headerFooter, "footer"),
+    ),
     oddEven: hasOddEvenPages(headerFooter),
     pageNumberStyle: headerFooter.pageNumberStyle,
     pageNumberStart: headerFooter.pageNumberStart,

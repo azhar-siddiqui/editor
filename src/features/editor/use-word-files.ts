@@ -6,12 +6,19 @@ import { pickFile, saveFile, toFileName, type FileType } from "@/lib/files";
 
 import { DOCUMENT_THEMES, PARAGRAPH_SPACINGS } from "./document-presets";
 import { exportDocx } from "./export-docx";
-import { hasDifferentFirstPage, hasOddEvenPages, marginBands } from "./header-footer";
+import {
+  bandLinePx,
+  bandOffset,
+  hasDifferentFirstPage,
+  hasOddEvenPages,
+  marginBands,
+} from "./header-footer";
 import { importDocx, type ImportedDocument } from "./import-docx";
 import { importPdf, PdfHasNoTextError, PdfIsLockedError } from "./import-pdf";
 import { nameFromFile } from "./document-name";
 import { documentTitle } from "./use-document-print";
-import { useDocumentSettings, usePageGeometry } from "./use-document-settings";
+import { useDocumentSettings } from "./use-document-settings";
+import { usePageGeometry } from "./use-page-geometry";
 
 export const WORD_FILE: FileType = {
   name: "Word document",
@@ -72,6 +79,16 @@ export function useWordFiles(editor: Editor) {
         paragraphSpacingEm: Number.parseFloat(spacing.value),
         headerFooter: {
           margins: marginBands(settings),
+          headerOffset: bandOffset(
+            settings.headerFromTopMm,
+            page.marginTop,
+            bandLinePx(settings, "header"),
+          ),
+          footerOffset: bandOffset(
+            settings.footerFromBottomMm,
+            page.marginBottom,
+            bandLinePx(settings, "footer"),
+          ),
           oddEven: hasOddEvenPages(settings),
           differentFirst: hasDifferentFirstPage(settings),
           pageNumberStyle: settings.pageNumberStyle,

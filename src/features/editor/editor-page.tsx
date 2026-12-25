@@ -6,6 +6,8 @@ import {
   IconFileTypePdf,
   IconFileImport,
   IconFolderOpen,
+  IconLayoutBottombar,
+  IconLayoutNavbar,
   IconLayoutSidebarRight,
   IconLayoutSidebarRightFilled,
   IconMessageCircle,
@@ -22,8 +24,10 @@ import {
   IconZoomReset,
 } from "@tabler/icons-react";
 import type { Editor } from "@tiptap/core";
+import type { Transaction } from "@tiptap/pm/state";
 import { EditorContent } from "@tiptap/react";
-import { useEffect, useRef, type CSSProperties } from "react";
+import { cn } from "cn";
+import { useEffect, useMemo, useRef, type CSSProperties, type RefObject } from "react";
 
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -48,7 +52,11 @@ import { isInDialog } from "@/lib/keyboard";
 
 import "./editor.css";
 import { ZOOM_LEVELS } from "./document-presets";
-import { marginBands, pageVariant } from "./header-footer";
+import { bandLabel, marginBands, pageVariant, textVariant, type Band } from "./header-footer";
+import { HeaderFooterTab } from "./header-footer-tab";
+import { MarginBandEditor } from "./margin-band-editor";
+import { pageSections } from "./page-sections";
+import { useHeaderFooterEditing } from "./use-header-footer-editing";
 import { HomeTab } from "./home-tab";
 import { InsertTab } from "./insert-tab";
 import { FileBar, ReplaceDocumentDialog } from "./file-bar";
@@ -64,12 +72,12 @@ import {
   useDocumentSettings,
   useDocumentVariables,
   useHeaderFooter,
-  usePageGeometry,
   type RibbonTab,
 } from "./use-document-settings";
 import { useWordFiles, type WordFiles } from "./use-word-files";
-import { useEditorSnapshot, type EditorSnapshot } from "./use-editor-snapshot";
-import { usePageLayout, type PageLayout } from "./use-page-layout";
+import { useEditorSnapshot, useFormatTarget, type EditorSnapshot } from "./use-editor-snapshot";
+import { pageIndexAt, usePageLayout, type PageBox, type PageLayout } from "./use-page-layout";
+import { usePageGeometry, type PageGeometry } from "./use-page-geometry";
 import { usePageOrientation, type PageOrientation } from "./use-page-orientation";
 
 const RIBBON_TABS: { id: RibbonTab; label: string }[] = [
@@ -80,6 +88,8 @@ const RIBBON_TABS: { id: RibbonTab; label: string }[] = [
   { id: "view", label: "View" },
   { id: "settings", label: "Settings" },
 ];
+
+const HEADER_FOOTER_TAB = { id: "header-footer", label: "Header & Footer" } as const;
 
 export function EditorPage() {
   const { editor, status, savedAt, retrySave } = useDocumentEditor();
@@ -102,7 +112,10 @@ function DocumentEditor({
   const snapshot = useEditorSnapshot(editor);
   const storedTab = useDocumentSettings((s) => s.ribbonTab);
   // Older saved settings may still point at the removed "file" tab.
-  const ribbonTab = RIBBON_TABS.some((tab) => tab.id === storedTab) ? storedTab : "home";
+  // The Header & Footer tab is there only while editing one.
+  const editingBand = useHeaderFooterEditing((s) => s.editing !== null);
+  const tabs = editingBand ? [...RIBBON_TABS, HEADER_FOOTER_TAB] : RIBBON_TABS;
+  const ribbonTab = tabs.some((tab) => tab.id === storedTab) ? storedTab : "home";
   const panelOpen = useDocumentSettings((s) => s.panelOpen);
   const set = useDocumentSettings((s) => s.set);
   const statusBarVisible = useDocumentSettings((s) => s.statusBarVisible);
@@ -111,9 +124,20 @@ function DocumentEditor({
   const pages = layout.pages.length;
   const orientation = usePageOrientation(editor, layout);
 
+  const sections = useMemo(
+    () =>
+      pageSections(
+        editor.state.doc,
+        page.orientation,
+        layout.pages.map((sheet) => sheet.startPos),
+      ),
+    [editor, layout.pages, page.orientation],
+  );
+  useCloseHeaderFooter(editor);
+
   const print = useDocumentPrint(editor);
   const word = useWordFiles(editor);
-  useEditorShortcuts(editor, print, word);
+  useEditorShortcuts(editor, print, word, layout.currentPage);
 
   return (
     <Tabs
@@ -122,24 +146,9 @@ function DocumentEditor({
       className="flex h-full min-h-0 flex-col gap-0 contain-inline-size"
     >
       <header className="flex items-center gap-2 border-b border-border px-3 pt-2 select-none">
-        <div className="flex items-center gap-0.5 pb-2">
-          <ToolbarButton
-            label="Undo"
-            icon={IconArrowBackUp}
-            shortcut={["Z"]}
-            disabled={!snapshot.canUndo}
-            onClick={() => editor.chain().focus().undo().run()}
-          />
-          <ToolbarButton
-            label="Redo"
-            icon={IconArrowForwardUp}
-            shortcut={["Shift", "Z"]}
-            disabled={!snapshot.canRedo}
-            onClick={() => editor.chain().focus().redo().run()}
-          />
-        </div>
+        <UndoRedoButtons editor={editor} snapshot={snapshot} />
         <TabsList variant="line" className="h-10 min-w-0 self-end">
-          {RIBBON_TABS.map((tab) => (
+          {tabs.map((tab) => (
             <TabsTrigger key={tab.id} value={tab.id} className="px-3">
               {tab.label}
             </TabsTrigger>
@@ -169,7 +178,14 @@ function DocumentEditor({
         </div>
       </header>
 
-      <Ribbon editor={editor} snapshot={snapshot} orientation={orientation} />
+      <Ribbon
+        tabs={tabs}
+        editor={editor}
+        snapshot={snapshot}
+        orientation={orientation}
+        currentPage={layout.currentPage}
+        sections={sections}
+      />
       <FileBar onPrint={(target) => void print(target)} word={word} />
       <ReplaceDocumentDialog word={word} />
 
@@ -191,7 +207,7 @@ function DocumentEditor({
       <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1">
         <ResizablePanel id="document" minSize={320}>
           <div className="relative h-full">
-            <DocumentCanvas editor={editor} page={page} layout={layout} />
+            <DocumentCanvas editor={editor} page={page} layout={layout} sections={sections} />
             <FindBar editor={editor} />
           </div>
         </ResizablePanel>
@@ -205,6 +221,7 @@ function DocumentEditor({
                   snapshot={snapshot}
                   savedAt={savedAt}
                   orientation={orientation}
+                  currentPage={layout.currentPage}
                 />
               </aside>
             </ResizablePanel>
@@ -224,28 +241,37 @@ function DocumentEditor({
 }
 
 function Ribbon({
+  tabs,
   editor,
   snapshot,
   orientation,
+  currentPage,
+  sections,
 }: {
+  tabs: { id: RibbonTab; label: string }[];
   editor: Editor;
   snapshot: EditorSnapshot;
   orientation: PageOrientation;
+  currentPage: number;
+  sections: number[];
 }) {
   return (
     <div className="border-b border-border bg-background">
-      {RIBBON_TABS.map((tab) => (
+      {tabs.map((tab) => (
         <TabsContent
           key={tab.id}
           value={tab.id}
           className="flex h-24 items-stretch gap-3 overflow-hidden px-3 py-2"
         >
           {tab.id === "home" && <HomeTab editor={editor} snapshot={snapshot} />}
-          {tab.id === "insert" && <InsertTab editor={editor} snapshot={snapshot} />}
+          {tab.id === "insert" && (
+            <InsertTab editor={editor} snapshot={snapshot} currentPage={currentPage} />
+          )}
           {tab.id === "design" && <DesignTab />}
           {tab.id === "layout" && <LayoutTab orientation={orientation} />}
           {tab.id === "view" && <ViewTab />}
           {tab.id === "settings" && <SettingsTab />}
+          {tab.id === "header-footer" && <HeaderFooterTab sections={sections} />}
         </TabsContent>
       ))}
     </div>
@@ -278,23 +304,34 @@ function SaveIndicator({ status }: { status: SaveStatus }) {
   }
 }
 
+const BANDS: Band[] = ["header", "footer"];
+
 /** The gray desk with the pages on it. */
 function DocumentCanvas({
   editor,
   page,
   layout,
+  sections,
 }: {
   editor: Editor;
-  page: ReturnType<typeof usePageGeometry>;
+  page: PageGeometry;
   layout: PageLayout;
+  /** The section number of every page. */
+  sections: number[];
 }) {
   const zoom = useDocumentSettings((s) => s.zoom);
   const variables = useDocumentVariables();
   const headerFooter = useHeaderFooter();
   const lines = marginBands(headerFooter);
+  const editing = useHeaderFooterEditing((s) => s.editing);
+  const showDocumentText = useHeaderFooterEditing((s) => s.showDocumentText);
+  const sheetsRef = useRef<HTMLDivElement>(null);
   const { pages, width } = layout;
   const lastPage = pages[pages.length - 1];
   const totalHeight = lastPage ? lastPage.top + lastPage.height : page.height;
+  // The document can get shorter while editing, e.g. with smaller margins.
+  const editedPage = editing ? Math.min(editing.page, pages.length) : 0;
+  useBandDoubleClick(sheetsRef, layout, page, zoom);
 
   return (
     <div className="flex h-full min-w-0 flex-col bg-muted">
@@ -303,6 +340,7 @@ function DocumentCanvas({
           {/* Reserve the scaled size so scrolling matches what is drawn. */}
           <div className="shrink-0" style={{ width: width * zoom, height: totalHeight * zoom }}>
             <div
+              ref={sheetsRef}
               className="relative origin-top-left"
               style={
                 {
@@ -315,11 +353,12 @@ function DocumentCanvas({
             >
               {/* One sheet per page, centered; the text flows over them, pushed past the gaps. */}
               {pages.map((sheet, index) => {
-                const { header, footer } = lines[pageVariant(index + 1)];
+                const number = index + 1;
+                const editedHere = editedPage === number;
                 return (
                   <div
                     key={sheet.top}
-                    aria-hidden
+                    aria-hidden={!editedHere}
                     className="absolute rounded-sm border border-border bg-(--doc-page-color) shadow-sm"
                     style={{
                       top: sheet.top,
@@ -328,48 +367,194 @@ function DocumentCanvas({
                       height: sheet.height,
                     }}
                   >
-                    {header && (
-                      <PageMarginBand
-                        line={header}
-                        band="header"
-                        page={index + 1}
-                        pages={pages.length}
-                        settings={headerFooter}
-                        height={page.marginTop}
-                        marginLeft={page.marginLeft}
-                        marginRight={page.marginRight}
-                      />
-                    )}
-                    {footer && (
-                      <PageMarginBand
-                        line={footer}
-                        band="footer"
-                        page={index + 1}
-                        pages={pages.length}
-                        settings={headerFooter}
-                        height={page.marginBottom}
-                        marginLeft={page.marginLeft}
-                        marginRight={page.marginRight}
-                      />
-                    )}
+                    {BANDS.map((band) => {
+                      const line = lines[pageVariant(number)][band];
+                      const box = {
+                        height: band === "header" ? page.marginTop : page.marginBottom,
+                        marginLeft: page.marginLeft,
+                        marginRight: page.marginRight,
+                        distanceMm:
+                          band === "header"
+                            ? headerFooter.headerFromTopMm
+                            : headerFooter.footerFromBottomMm,
+                      };
+                      const shared = {
+                        band,
+                        page: number,
+                        pages: pages.length,
+                        settings: headerFooter,
+                        box,
+                      };
+                      if (editedHere && editing?.band === band)
+                        return (
+                          <MarginBandEditor
+                            key={`${band}-${textVariant(headerFooter, pageVariant(number))}`}
+                            {...shared}
+                          />
+                        );
+                      return line && <PageMarginBand key={band} line={line} {...shared} />;
+                    })}
                   </div>
                 );
               })}
               {/* The widest pages' margins; narrower sections are inset further (page-layout.ts). */}
               <EditorContent
                 editor={editor}
-                className="relative flex flex-col"
+                // Locked while a header or footer is edited.
+                inert={editing !== null}
+                className={cn(
+                  "relative flex flex-col transition",
+                  editing && (showDocumentText ? "opacity-30" : "opacity-0"),
+                )}
                 style={{
                   padding: `${page.marginTop}px ${page.marginRight}px ${page.marginBottom}px ${page.marginLeft}px`,
                   minHeight: totalHeight,
                 }}
               />
+              {/* As in Word, editing one header or footer marks them all, on every page. */}
+              {editing &&
+                pages.flatMap((sheet, index) =>
+                  BANDS.map((band) => (
+                    <BandMarker
+                      key={`${band}-${sheet.top}`}
+                      band={band}
+                      active={editing.band === band && editedPage === index + 1}
+                      sheet={sheet}
+                      left={(width - sheet.width) / 2}
+                      margin={band === "header" ? page.marginTop : page.marginBottom}
+                      label={bandLabel(headerFooter, band, index + 1)}
+                      section={sections[index] ?? 1}
+                    />
+                  )),
+                )}
             </div>
           </div>
         </div>
       </ScrollArea>
     </div>
   );
+}
+
+/** The line between a header or footer and the text, with its name; stronger when it is the one edited. */
+function BandMarker({
+  band,
+  active,
+  sheet,
+  left,
+  margin,
+  label,
+  section,
+}: {
+  band: Band;
+  active: boolean;
+  sheet: PageBox;
+  left: number;
+  margin: number;
+  label: string;
+  section: number;
+}) {
+  const isHeader = band === "header";
+  return (
+    <div
+      aria-hidden={!active}
+      className={cn(
+        "pointer-events-none absolute z-10 border-t border-dashed border-primary",
+        !active && "opacity-60",
+      )}
+      style={{
+        left,
+        width: sheet.width,
+        top: sheet.top + (isHeader ? margin : sheet.height - margin),
+      }}
+    >
+      <span
+        className={cn(
+          "absolute left-2 bg-primary px-2 py-0.5 text-xs text-primary-foreground",
+          isHeader ? "top-0 rounded-b-sm" : "bottom-full rounded-t-sm",
+        )}
+      >
+        {label} · Section {formatNumber(section)}
+        {section > 1 && " · Same as previous"}
+      </span>
+    </div>
+  );
+}
+
+/** Double-click a page's top or bottom margin to edit its header or footer; elsewhere closes it. */
+function useBandDoubleClick(
+  sheets: RefObject<HTMLDivElement | null>,
+  layout: PageLayout,
+  { marginTop, marginBottom }: PageGeometry,
+  zoom: number,
+) {
+  useEffect(() => {
+    const element = sheets.current;
+    if (!element) return;
+    const onDoubleClick = (event: MouseEvent) => {
+      const y = (event.clientY - element.getBoundingClientRect().top) / zoom;
+      const index = pageIndexAt(layout.pages, y);
+      const sheet = layout.pages[index];
+      if (!sheet) return;
+      const { editing, start, close } = useHeaderFooterEditing.getState();
+      const inSheet = y - sheet.top;
+      const band =
+        inSheet < marginTop
+          ? "header"
+          : inSheet > sheet.height - marginBottom && inSheet <= sheet.height
+            ? "footer"
+            : null;
+      if (!band) close();
+      // In the band being edited, a double-click selects a word.
+      else if (editing?.band !== band || editing.page !== index + 1) start(band, index + 1);
+    };
+    element.addEventListener("dblclick", onDoubleClick);
+    return () => element.removeEventListener("dblclick", onDoubleClick);
+  }, [sheets, layout, marginTop, marginBottom, zoom]);
+}
+
+/** Undo and Redo, for the header or footer while one is edited, or else for the document. */
+function UndoRedoButtons({ editor, snapshot }: { editor: Editor; snapshot: EditorSnapshot }) {
+  const target = useFormatTarget(editor, snapshot);
+  const { canUndo, canRedo } = target.snapshot;
+
+  return (
+    <div className="flex items-center gap-0.5 pb-2">
+      <ToolbarButton
+        label="Undo"
+        icon={IconArrowBackUp}
+        shortcut={["Z"]}
+        disabled={!canUndo}
+        onClick={() => target.editor.chain().focus().undo().run()}
+      />
+      <ToolbarButton
+        label="Redo"
+        icon={IconArrowForwardUp}
+        shortcut={["Shift", "Z"]}
+        disabled={!canRedo}
+        onClick={() => target.editor.chain().focus().redo().run()}
+      />
+    </div>
+  );
+}
+
+/** Ends header and footer editing when the document is used, and gives the document the focus. */
+function useCloseHeaderFooter(editor: Editor) {
+  const editing = useHeaderFooterEditing((s) => s.editing !== null);
+  useEffect(() => {
+    if (!editing) return;
+    const { close } = useHeaderFooterEditing.getState();
+    // E.g. Bold on the Home tab or a search match; page layout updates do none of these.
+    const onTransaction = ({ transaction: tr }: { transaction: Transaction }) => {
+      if (tr.docChanged || tr.selectionSet || tr.storedMarksSet) close();
+    };
+    editor.on("transaction", onTransaction);
+    return () => {
+      editor.off("transaction", onTransaction);
+      if (!editor.isDestroyed) editor.commands.focus(null, { scrollIntoView: false });
+    };
+  }, [editor, editing]);
+  // Leaving the page ends it too.
+  useEffect(() => () => useHeaderFooterEditing.getState().close(), []);
 }
 
 /**
@@ -486,6 +671,7 @@ function useEditorShortcuts(
   editor: Editor,
   print: (target: "printer" | "pdf") => Promise<void>,
   word: WordFiles,
+  currentPage: number,
 ) {
   const set = useDocumentSettings((s) => s.set);
   const zoomBy = useDocumentSettings((s) => s.zoomBy);
@@ -609,6 +795,20 @@ function useEditorShortcuts(
         keywords: ["new page"],
         shortcut: <ShortcutKeys keys={["Enter"]} />,
         run: () => editor.chain().focus().setPageBreak().run(),
+      },
+      {
+        id: "editor-edit-header",
+        label: "Edit header",
+        icon: IconLayoutNavbar,
+        keywords: ["top", "margin"],
+        run: () => useHeaderFooterEditing.getState().start("header", currentPage),
+      },
+      {
+        id: "editor-edit-footer",
+        label: "Edit footer",
+        icon: IconLayoutBottombar,
+        keywords: ["bottom", "margin"],
+        run: () => useHeaderFooterEditing.getState().start("footer", currentPage),
       },
       {
         id: "editor-page-numbers",

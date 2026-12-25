@@ -357,7 +357,7 @@ function shiftIndent(
  * data-font-weight with a --font-weight variable (editor.css), not an inline font-weight, so
  * the Bold mark's own parse rule doesn't take Medium or Semibold text for bold on reload.
  */
-const FontWeight = Extension.create({
+export const FontWeight = Extension.create({
   name: "fontWeight",
 
   addGlobalAttributes() {
@@ -405,7 +405,7 @@ const FontWeight = Extension.create({
  * often sets black on every run; the color is kept as is, and also passed as --text-color so
  * editor.css can lighten it on the dark page, like Word's and Docs' dark modes.
  */
-const ThemedColor = Color.extend({
+export const ThemedColor = Color.extend({
   addGlobalAttributes() {
     return [
       {

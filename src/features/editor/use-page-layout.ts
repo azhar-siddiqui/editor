@@ -13,7 +13,8 @@ import {
   type Spacer,
 } from "./page-layout";
 import { orientationsOf } from "./page-sections";
-import { useDocumentSettings, type PageGeometry } from "./use-document-settings";
+import { useDocumentSettings } from "./use-document-settings";
+import type { PageGeometry } from "./use-page-geometry";
 
 /** Gap between pages on screen, in CSS px. */
 export const PAGE_GAP = 24;

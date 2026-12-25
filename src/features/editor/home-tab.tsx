@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import {
   IconAlignCenter,
   IconAlignJustified,
@@ -39,7 +39,7 @@ import {
 import { BulletPicker, NumberingPicker } from "./list-library";
 import { SpacingMenu } from "./spacing-menu";
 import { ColorMenu, FontFamilySelect, FontSizeInput } from "./text-controls";
-import type { EditorSnapshot, TextAlignment } from "./use-editor-snapshot";
+import { useFormatTarget, type EditorSnapshot, type TextAlignment } from "./use-editor-snapshot";
 
 const ALIGNMENTS = [
   { value: "left", label: "Align left", icon: IconAlignLeft, keys: ["Shift", "L"] },
@@ -67,7 +67,14 @@ const STYLE_PREVIEW_CLASS: Record<StyleId, string> = {
   caption: "text-xs text-muted-foreground italic",
 };
 
-export function HomeTab({ editor, snapshot }: { editor: Editor; snapshot: EditorSnapshot }) {
+export function HomeTab({
+  editor: documentEditor,
+  snapshot: documentSnapshot,
+}: {
+  editor: Editor;
+  snapshot: EditorSnapshot;
+}) {
+  const { editor, snapshot, inBand } = useFormatTarget(documentEditor, documentSnapshot);
   const chain = () => editor.chain().focus();
 
   return (
@@ -145,25 +152,27 @@ export function HomeTab({ editor, snapshot }: { editor: Editor; snapshot: Editor
 
       <RibbonGroup label="Paragraph">
         <RibbonRow>
-          <BulletPicker editor={editor} value={snapshot.bullet} />
-          <NumberingPicker editor={editor} value={snapshot.numbering} />
-          <ToolbarToggle
-            label="Checklist"
-            icon={IconListCheck}
-            shortcut={["Shift", "9"]}
-            pressed={snapshot.taskList}
-            onPressedChange={() => chain().toggleTaskList().run()}
-          />
-          <ToolbarButton
-            label="Decrease indent"
-            icon={IconIndentDecrease}
-            onClick={() => chain().outdent().run()}
-          />
-          <ToolbarButton
-            label="Increase indent"
-            icon={IconIndentIncrease}
-            onClick={() => chain().indent().run()}
-          />
+          <BlockControls disabled={inBand}>
+            <BulletPicker editor={editor} value={snapshot.bullet} />
+            <NumberingPicker editor={editor} value={snapshot.numbering} />
+            <ToolbarToggle
+              label="Checklist"
+              icon={IconListCheck}
+              shortcut={["Shift", "9"]}
+              pressed={snapshot.taskList}
+              onPressedChange={() => chain().toggleTaskList().run()}
+            />
+            <ToolbarButton
+              label="Decrease indent"
+              icon={IconIndentDecrease}
+              onClick={() => chain().outdent().run()}
+            />
+            <ToolbarButton
+              label="Increase indent"
+              icon={IconIndentIncrease}
+              onClick={() => chain().indent().run()}
+            />
+          </BlockControls>
         </RibbonRow>
         <RibbonRow>
           <ToggleGroup
@@ -177,7 +186,15 @@ export function HomeTab({ editor, snapshot }: { editor: Editor; snapshot: Editor
           >
             {ALIGNMENTS.map(({ value, label, icon: AlignIcon, keys }) => (
               <Tooltip key={value}>
-                <TooltipTrigger render={<ToggleGroupItem value={value} aria-label={label} />}>
+                <TooltipTrigger
+                  render={
+                    <ToggleGroupItem
+                      value={value}
+                      aria-label={label}
+                      disabled={inBand && value === "justify"}
+                    />
+                  }
+                >
                   <AlignIcon />
                 </TooltipTrigger>
                 <TooltipContent>
@@ -187,12 +204,16 @@ export function HomeTab({ editor, snapshot }: { editor: Editor; snapshot: Editor
               </Tooltip>
             ))}
           </ToggleGroup>
-          <SpacingMenu editor={editor} spacing={snapshot} />
+          <BlockControls disabled={inBand}>
+            <SpacingMenu editor={editor} spacing={snapshot} />
+          </BlockControls>
         </RibbonRow>
       </RibbonGroup>
 
       <RibbonGroup label="Styles" shrink>
-        <StyleGallery editor={editor} active={snapshot.style} />
+        <BlockControls disabled={inBand}>
+          <StyleGallery editor={editor} active={snapshot.style} />
+        </BlockControls>
       </RibbonGroup>
 
       <RibbonGroup label="Editing">
@@ -200,16 +221,25 @@ export function HomeTab({ editor, snapshot }: { editor: Editor; snapshot: Editor
           label="Find"
           icon={IconSearch}
           shortcut={["F"]}
-          onClick={() => openFindBar(editor, false)}
+          onClick={() => openFindBar(documentEditor, false)}
         />
         <EditingButton
           label="Replace"
           icon={IconReplace}
           shortcut={["Shift", "H"]}
-          onClick={() => openFindBar(editor, true)}
+          onClick={() => openFindBar(documentEditor, true)}
         />
       </RibbonGroup>
     </>
+  );
+}
+
+/** Controls for whole paragraphs, turned off together in a header or footer. */
+function BlockControls({ disabled, children }: { disabled: boolean; children: ReactNode }) {
+  return (
+    <fieldset disabled={disabled} className="contents">
+      {children}
+    </fieldset>
   );
 }
 

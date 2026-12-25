@@ -59,8 +59,19 @@ export function RibbonGroup({
   );
 }
 
-export function RibbonRow({ children }: { children: ReactNode }) {
-  return <div className="flex items-center gap-0.5">{children}</div>;
+export function RibbonRow({
+  equal,
+  children,
+}: {
+  /** Makes every control as wide as the widest one, for labelled buttons side by side. */
+  equal?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className={cn("items-center gap-0.5", equal ? "grid auto-cols-fr grid-flow-col" : "flex")}>
+      {children}
+    </div>
+  );
 }
 
 interface ToolbarToggleProps {
@@ -138,6 +149,7 @@ export function ToolbarButton({
 }
 
 interface LargeButtonProps {
+  /** A `\n` splits a long label over two lines, which keeps the button compact. */
   label: string;
   icon: Icon;
   tooltip: string;
@@ -169,7 +181,11 @@ export function LargeButton({
             aria-pressed={pressed}
             disabled={disabled || pending}
             onClick={onClick}
-            className="h-auto min-w-16 flex-col gap-1 px-2 py-1.5 text-xs font-normal aria-pressed:bg-muted"
+            className={cn(
+              "h-auto min-w-16 flex-col gap-1 px-2 py-1.5 text-xs font-normal aria-pressed:bg-muted",
+              // Two lines of label have to fit the same ribbon height.
+              label.includes("\n") && "gap-0.5 py-0.5 leading-tight whitespace-pre-line",
+            )}
           />
         }
       >

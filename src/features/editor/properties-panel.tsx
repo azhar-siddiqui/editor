@@ -1,7 +1,7 @@
 import { IconFileDescription, IconFocus2 } from "@tabler/icons-react";
 import type { Editor } from "@tiptap/core";
 import { formatDistance } from "date-fns";
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 
 import {
   Breadcrumb,
@@ -33,8 +33,9 @@ import {
 } from "./text-controls";
 import { DocumentProperties } from "./document-properties";
 import { PanelSection, Stat } from "./panel-section";
+import { useHeaderFooterEditing } from "./use-header-footer-editing";
 import type { PageOrientation } from "./use-page-orientation";
-import type { EditorSnapshot } from "./use-editor-snapshot";
+import { useFormatTarget, type EditorSnapshot } from "./use-editor-snapshot";
 
 const STYLE_ITEMS = PARAGRAPH_STYLES.map((style) => ({ label: style.label, value: style.id }));
 
@@ -43,14 +44,29 @@ export function PropertiesPanel({
   snapshot,
   savedAt,
   orientation,
+  currentPage,
 }: {
   editor: Editor;
   snapshot: EditorSnapshot;
   savedAt: Date | null;
   orientation: PageOrientation;
+  currentPage: number;
 }) {
+  const editingBand = useHeaderFooterEditing((s) => s.editing !== null);
+  const [tab, setTab] = useState(editingBand ? "document" : "selection");
+  // Editing a header or footer opens the Document tab, which has its options.
+  const [wasEditing, setWasEditing] = useState(editingBand);
+  if (editingBand !== wasEditing) {
+    setWasEditing(editingBand);
+    if (editingBand) setTab("document");
+  }
+
   return (
-    <Tabs defaultValue="selection" className="flex h-full min-h-0 flex-col gap-0">
+    <Tabs
+      value={tab}
+      onValueChange={(value: string) => setTab(value)}
+      className="flex h-full min-h-0 flex-col gap-0"
+    >
       <div className="p-3 pb-2">
         <TabsList className="w-full">
           <TabsTrigger value="selection">
@@ -68,7 +84,7 @@ export function PropertiesPanel({
           <SelectionProperties editor={editor} snapshot={snapshot} savedAt={savedAt} />
         </TabsContent>
         <TabsContent value="document" className="flex flex-col gap-4 p-4 pt-2">
-          <DocumentProperties editor={editor} orientation={orientation} />
+          <DocumentProperties editor={editor} orientation={orientation} currentPage={currentPage} />
         </TabsContent>
       </ScrollArea>
     </Tabs>
@@ -76,14 +92,16 @@ export function PropertiesPanel({
 }
 
 function SelectionProperties({
-  editor,
-  snapshot,
+  editor: documentEditor,
+  snapshot: documentSnapshot,
   savedAt,
 }: {
   editor: Editor;
   snapshot: EditorSnapshot;
   savedAt: Date | null;
 }) {
+  const { editor, snapshot, inBand } = useFormatTarget(documentEditor, documentSnapshot);
+
   return (
     <>
       <Breadcrumb>
@@ -106,6 +124,7 @@ function SelectionProperties({
           <Select
             items={STYLE_ITEMS}
             value={snapshot.style}
+            disabled={inBand}
             onValueChange={(value: StyleId | null) => {
               if (value) editor.chain().focus().setDocumentStyle(value).run();
             }}
@@ -136,7 +155,12 @@ function SelectionProperties({
         </Field>
         <Field>
           <FieldLabel>Line spacing</FieldLabel>
-          <LineHeightSelect editor={editor} value={snapshot.lineSpacing} className="h-8 w-full" />
+          <LineHeightSelect
+            editor={editor}
+            value={snapshot.lineSpacing}
+            disabled={inBand}
+            className="h-8 w-full"
+          />
         </Field>
       </PanelSection>
       <Separator />

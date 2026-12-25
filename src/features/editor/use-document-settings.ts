@@ -29,7 +29,14 @@ export interface PageMargins {
   rightMm: number;
 }
 
-export type RibbonTab = "home" | "insert" | "design" | "layout" | "view" | "settings";
+export type RibbonTab =
+  | "home"
+  | "insert"
+  | "design"
+  | "layout"
+  | "view"
+  | "settings"
+  | "header-footer";
 
 interface DocumentSettings extends HeaderFooterSettings {
   /** The name the user gave the document; "" while untitled. Used for exported file names. */
@@ -77,6 +84,14 @@ export const useDocumentSettings = create<DocumentSettings>()(
       pageColor: null,
       textColor: null,
       accentColor: null,
+      differentFirstPage: false,
+      differentOddEven: false,
+      firstHeader: { text: "", align: "left" },
+      firstFooter: { text: "", align: "left" },
+      evenHeader: { text: "", align: "left" },
+      evenFooter: { text: "", align: "left" },
+      headerFromTopMm: 12.5,
+      footerFromBottomMm: 12.5,
       headerText: "",
       headerAlign: "left",
       footerText: "",
@@ -104,34 +119,6 @@ export const useDocumentSettings = create<DocumentSettings>()(
 );
 
 /**
- * Page width, height and margins in CSS pixels for the current page setup. `width` and `height`
- * are the first section's (the document's orientation); `sizes` has both orientations, for
- * documents with landscape and portrait pages.
- */
-export function usePageGeometry() {
-  const pageSize = useDocumentSettings((s) => s.pageSize);
-  const orientation = useDocumentSettings((s) => s.orientation);
-  const marginsId = useDocumentSettings((s) => s.margins);
-  const customPageSize = useDocumentSettings((s) => s.customPageSize);
-  const customMargins = useDocumentSettings((s) => s.customMargins);
-
-  const size = resolvePageSize(pageSize, customPageSize);
-  const width = mmToPx(size.widthMm);
-  const height = mmToPx(size.heightMm);
-  const sizes: Record<Orientation, { width: number; height: number }> = {
-    portrait: { width, height },
-    landscape: { width: height, height: width },
-  };
-
-  return {
-    ...sizes[orientation],
-    orientation,
-    sizes,
-    ...marginsPx(resolveMargins(marginsId, customMargins), width, height),
-  };
-}
-
-/**
  * Margins in CSS px for a page of `width` × `height` px. On small pages (A6, envelopes) wide
  * margins would leave no room for text: each margin is kept within 30% of the shorter side.
  */
@@ -154,8 +141,6 @@ export function resolveMargins(
   if (id === "custom") return { label: "Custom", ...custom };
   return PAGE_MARGINS.find((m) => m.id === id) ?? PAGE_MARGINS[1];
 }
-
-export type PageGeometry = ReturnType<typeof usePageGeometry>;
 
 /** The page size for a size setting: a preset, or the custom size (in millimetres). */
 export function resolvePageSize(
@@ -194,10 +179,20 @@ export function useDocumentVariables(): Record<string, string> {
 export function useHeaderFooter(): HeaderFooterSettings {
   return useDocumentSettings(
     useShallow((s) => ({
+      differentFirstPage: s.differentFirstPage,
+      differentOddEven: s.differentOddEven,
+      firstHeader: s.firstHeader,
+      firstFooter: s.firstFooter,
+      evenHeader: s.evenHeader,
+      evenFooter: s.evenFooter,
+      headerFromTopMm: s.headerFromTopMm,
+      footerFromBottomMm: s.footerFromBottomMm,
       headerText: s.headerText,
       headerAlign: s.headerAlign,
+      headerRuns: s.headerRuns,
       footerText: s.footerText,
       footerAlign: s.footerAlign,
+      footerRuns: s.footerRuns,
       pageNumbers: s.pageNumbers,
       pageNumberFormat: s.pageNumberFormat,
       numberFirstPage: s.numberFirstPage,
