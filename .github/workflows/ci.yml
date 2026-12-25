@@ -2,8 +2,10 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
+    # `edited` reruns the branch rules when someone changes the base branch.
+    types: [opened, synchronize, reopened, edited]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -13,6 +15,19 @@ permissions:
   contents: read
 
 jobs:
+  branches:
+    name: Branch rules
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      # Branch names are untrusted input, so pass them as variables, never inline.
+      - run: sh scripts/branch-rules.sh pr "$BASE" "$HEAD"
+        env:
+          BASE: ${{ github.base_ref }}
+          HEAD: ${{ github.head_ref }}
+
   web:
     name: Check, test, build (web)
     runs-on: ubuntu-latest

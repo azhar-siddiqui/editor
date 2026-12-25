@@ -1,3 +1,5 @@
+# `main` and `dev` only change by pull request.
+sh scripts/branch-rules.sh push
 # Full check and tests before anything leaves this machine. CI runs the same, plus the build.
 vp check
 vp test
