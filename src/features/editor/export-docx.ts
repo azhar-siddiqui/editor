@@ -41,6 +41,7 @@ import {
 } from "./document-presets";
 import {
   pageNumberTokens,
+  tokenMarks,
   type MarginBands,
   type MarginLine,
   type MarginToken,
@@ -75,9 +76,12 @@ export interface DocxSetup {
   /** Insert › Header & footer and page numbers; left out for none. */
   headerFooter?: {
     margins: MarginBands;
-    /** Odd and even pages differ ("Outside" page numbers). */
+    /** Distance from the page edge to the header and the footer, in CSS pixels. */
+    headerOffset: number;
+    footerOffset: number;
+    /** Odd and even pages differ. */
     oddEven: boolean;
-    /** The first page has its own header and footer (no page number on it). */
+    /** The first page has its own header and footer. */
     differentFirst: boolean;
     pageNumberStyle: PageNumberStyleId;
     pageNumberStart: number;
@@ -470,7 +474,11 @@ function inlineChildren(node: JSONContent, ctx: Context) {
     } else if (child.type === "pageNumber") {
       const format = (child.attrs?.format as PageNumberFormatId | undefined) ?? "plain";
       children.push(
-        ...tokenRuns(pageNumberTokens(format), runOptions(child.marks, ctx.runBase, ctx.bodyFont)),
+        ...tokenRuns(
+          pageNumberTokens(format),
+          runOptions(child.marks, ctx.runBase, ctx.bodyFont),
+          ctx.bodyFont,
+        ),
       );
     } else if (child.type === "image") {
       const image = imageRun(child, ctx);
@@ -736,15 +744,14 @@ function convertTable(node: JSONContent, ctx: Context) {
 }
 
 /** Text and page number fields (PAGE, NUMPAGES) as runs. */
-function tokenRuns(tokens: MarginToken[], run: IRunOptions) {
-  return tokens.map((token) =>
-    typeof token === "string"
-      ? new TextRun({ ...run, text: token })
-      : new TextRun({
-          ...run,
-          children: [token.field === "page" ? PageNumber.CURRENT : PageNumber.TOTAL_PAGES],
-        }),
-  );
+function tokenRuns(tokens: MarginToken[], base: Partial<IRunOptions>, bodyFont: string) {
+  return tokens.map((token) => {
+    const run = runOptions(tokenMarks(token), base, bodyFont);
+    if (typeof token === "string") return new TextRun({ ...run, text: token });
+    if ("text" in token) return new TextRun({ ...run, text: token.text });
+    const field = token.field === "page" ? PageNumber.CURRENT : PageNumber.TOTAL_PAGES;
+    return new TextRun({ ...run, children: [field] });
+  });
 }
 
 const PAGE_NUMBER_FORMAT: Record<
@@ -766,6 +773,7 @@ function bandParts(
   setup: NonNullable<DocxSetup["headerFooter"]>,
   band: "header" | "footer",
   contentWidth: number,
+  bodyFont: string,
   make: (paragraph: Paragraph) => Header | Footer,
   /** Only the document's first section has a first-page header. */
   firstSection: boolean,
@@ -777,7 +785,7 @@ function bandParts(
     return undefined;
   const part = (variant: keyof MarginBands) => {
     const content = line(variant);
-    return make(content ? marginParagraph(content, contentWidth) : new Paragraph({}));
+    return make(content ? marginParagraph(content, contentWidth, bodyFont) : new Paragraph({}));
   };
   return {
     default: part("odd"),
@@ -790,12 +798,12 @@ function bandParts(
  * A header or footer line as one paragraph: left text, then a tab to a center stop and a tab to
  * a right stop, the way Word's own header layout works. Page numbers become fields.
  */
-function marginParagraph(line: MarginLine, contentWidth: number) {
+function marginParagraph(line: MarginLine, contentWidth: number, bodyFont: string) {
   const run = { size: halfPoints(12), color: hexColor("var(--muted-foreground)") };
   const children: ParagraphChild[] = [];
   MARGIN_ALIGNMENTS.forEach((align, index) => {
     if (index > 0) children.push(new TextRun({ ...run, children: [new Tab()] }));
-    children.push(...tokenRuns(line[align], run));
+    children.push(...tokenRuns(line[align], run, bodyFont));
   });
   return new Paragraph({
     spacing: { before: 0, after: 0 },
@@ -1016,6 +1024,7 @@ export async function exportDocx(setup: DocxSetup): Promise<Blob> {
           headerFooter,
           "header",
           width,
+          ctx.bodyFont,
           (p) => new Header({ children: [p] }),
           firstSection,
         );
@@ -1025,6 +1034,7 @@ export async function exportDocx(setup: DocxSetup): Promise<Blob> {
           headerFooter,
           "footer",
           width,
+          ctx.bodyFont,
           (p) => new Footer({ children: [p] }),
           firstSection,
         );
@@ -1043,9 +1053,10 @@ export async function exportDocx(setup: DocxSetup): Promise<Blob> {
               bottom: twips(setup.marginBottom),
               left: twips(setup.marginLeft),
               right: twips(setup.marginRight),
-              // Center the header and footer in the margin, as on screen.
-              header: twips(Math.max(setup.marginTop / 2 - 8, 0)),
-              footer: twips(Math.max(setup.marginBottom / 2 - 8, 0)),
+              ...(headerFooter && {
+                header: twips(headerFooter.headerOffset),
+                footer: twips(headerFooter.footerOffset),
+              }),
             },
             // Numbering starts in the first section and runs on through the others.
             ...(headerFooter && {

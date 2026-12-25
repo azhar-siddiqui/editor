@@ -3,7 +3,7 @@ import { Editor } from "@tiptap/core";
 import { describe, expect, it } from "vite-plus/test";
 
 import { createExtensions } from "./extensions";
-import { orientationAt, sectionsOf, setOrientation } from "./page-sections";
+import { orientationAt, pageSections, sectionsOf, setOrientation } from "./page-sections";
 
 /** Four paragraphs; positions of their starts: 0, 5, 10, 15 ("<p>pN</p>" is 4 long). */
 function make(content = "<p>p1</p><p>p2</p><p>p3</p><p>p4</p>") {
@@ -31,6 +31,20 @@ function shape(e: Editor) {
 }
 
 describe("page sections", () => {
+  it("numbers the section of every page", () => {
+    const e = make();
+    const { tr, first } = setOrientation(e.state, "portrait", {
+      from: startOf(e, "p2"),
+      to: startOf(e, "p3"),
+      orientation: "landscape",
+    });
+    e.view.dispatch(tr);
+    // The second page is taken up by a block that began on the first.
+    const starts = [0, null, startOf(e, "p2"), startOf(e, "p3")];
+    expect(pageSections(e.state.doc, first, starts)).toEqual([1, 1, 2, 3]);
+    expect(pageSections(e.state.doc, first, [null])).toEqual([1]);
+  });
+
   it("makes one page landscape and returns to portrait after it", () => {
     const e = make();
     const { tr, first } = setOrientation(e.state, "portrait", {

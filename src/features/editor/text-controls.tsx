@@ -38,6 +38,7 @@ import {
   FONT_SIZES,
   FONT_WEIGHT_NAMES,
   findFont,
+  fontSizeInPx,
   HIGHLIGHT_COLORS,
   LINE_HEIGHTS,
   TEXT_COLORS,
@@ -199,17 +200,6 @@ export function FontStyleSelect({
   );
 }
 
-/** A CSS font size ("12px", "11pt", "1.5em") in px, or null when it isn't a plain length. */
-function fontSizeInPx(value: string) {
-  const match = /^(\d+(?:\.\d+)?)(px|pt|r?em)?$/.exec(value.trim());
-  if (!match) return null;
-  const size = Number(match[1]);
-  const unit = match[2];
-  if (unit === "pt") return (size * 4) / 3;
-  if (unit === "em" || unit === "rem") return size * 16;
-  return size;
-}
-
 /** Font size in px: type a number or pick a preset. Empty means the style's own size. */
 export function FontSizeInput({
   editor,
@@ -290,10 +280,12 @@ const LINE_HEIGHT_ITEMS = [
 export function LineHeightSelect({
   editor,
   value,
+  disabled,
   className,
 }: {
   editor: Editor;
   value: string | null;
+  disabled?: boolean;
   className?: string;
 }) {
   const items =
@@ -305,6 +297,7 @@ export function LineHeightSelect({
     <Select
       items={items}
       value={value ?? DEFAULT}
+      disabled={disabled}
       onValueChange={(next) => {
         editor
           .chain()

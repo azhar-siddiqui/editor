@@ -9,7 +9,7 @@
  */
 
 import { MARGIN_ALIGNMENTS, type Orientation, type PageNumberStyleId } from "./document-presets";
-import type { MarginBands, MarginToken } from "./header-footer";
+import { tokenMarks, type MarginBands, type MarginToken } from "./header-footer";
 import { PAGE_NUMBER_FIELD_SELECTOR } from "./page-layout";
 
 const ROOT_ID = "doc-print-root";
@@ -33,7 +33,10 @@ export interface PrintSetup {
   variables: Record<string, string>;
   /** Insert › Header & footer for each kind of page; null where a band is empty. */
   margins: MarginBands;
-  /** Odd and even pages differ ("Outside" page numbers). */
+  /** Distance from the page edge to the header and the footer, in CSS pixels. */
+  headerOffset: number;
+  footerOffset: number;
+  /** Odd and even pages differ. */
   oddEven: boolean;
   pageNumberStyle: PageNumberStyleId;
   pageNumberStart: number;
@@ -44,13 +47,55 @@ export interface PrintSetup {
 /** A CSS `content` value for the tokens, with the page counters for page numbers. */
 function cssContent(tokens: MarginToken[], style: PageNumberStyleId) {
   if (tokens.length === 0) return "none";
+  const quoted = (text: string) => `"${text.replace(/[\\"]/g, "\\$&").replace(/[\n\r]/g, " ")}"`;
   return tokens
     .map((token) => {
-      if (typeof token === "string")
-        return `"${token.replace(/[\\"]/g, "\\$&").replace(/[\n\r]/g, " ")}"`;
+      if (typeof token === "string") return quoted(token);
+      if ("text" in token) return quoted(token.text);
       return token.field === "page" ? `counter(page, ${style})` : "counter(pages)";
     })
     .join(" ");
+}
+
+/** A token's formatting as CSS declarations, by property. */
+function tokenCss(token: MarginToken) {
+  const css = new Map<string, string>();
+  const add = (property: string, value: unknown) => {
+    // Pasted values must not end the declaration.
+    if ((typeof value === "string" && value && !/[;{}]/.test(value)) || typeof value === "number")
+      css.set(property, String(value));
+  };
+  const lines: string[] = [];
+  for (const { type, attrs = {} } of tokenMarks(token)) {
+    if (type === "bold") add("font-weight", 700);
+    else if (type === "italic") add("font-style", "italic");
+    else if (type === "underline") lines.push("underline");
+    else if (type === "strike") lines.push("line-through");
+    else if (type === "code") add("font-family", "ui-monospace, monospace");
+    else if (type === "textStyle") {
+      add("font-family", attrs.fontFamily);
+      add("font-size", attrs.fontSize);
+      add("color", attrs.color);
+      if (!css.has("font-weight")) add("font-weight", attrs.fontWeight);
+    }
+  }
+  add("text-decoration", lines.sort().join(" "));
+  return css;
+}
+
+/**
+ * The style of a margin box. The box holds one piece of text, so CSS can't format parts of it:
+ * it gets the formatting all of its text has.
+ */
+function boxCss(tokens: MarginToken[]) {
+  const [first, ...rest] = tokens.map(tokenCss);
+  const shared = [...(first ?? [])].filter(([property, value]) =>
+    rest.every((css) => css.get(property) === value),
+  );
+  // The default look is a little faded; text with its own color prints in that color.
+  const css = new Map([["font-size", "8pt"], ["opacity", "0.7"], ...shared]);
+  if (css.has("color")) css.delete("opacity");
+  return [...css].map(([property, value]) => `${property}: ${value};`).join(" ");
 }
 
 /**
@@ -58,28 +103,29 @@ function cssContent(tokens: MarginToken[], style: PageNumberStyleId) {
  * pages. Every box is set, empty ones to none, so the :first and :left rules fully replace the
  * base rule's. Engines without margin box support (WebKit) print the page without them.
  */
-function marginBoxes({ header, footer }: MarginBands["odd"], style: PageNumberStyleId) {
+function marginBoxes({ header, footer }: MarginBands["odd"], setup: PrintSetup) {
   return (["top", "bottom"] as const)
     .flatMap((edge) => {
       const line = edge === "top" ? header : footer;
+      const offset = edge === "top" ? setup.headerOffset : setup.footerOffset;
       return MARGIN_ALIGNMENTS.map(
         (align) =>
-          `@${edge}-${align} { content: ${cssContent(line?.[align] ?? [], style)}; font-size: 8pt; opacity: 0.7; }`,
+          `@${edge}-${align} { content: ${cssContent(line?.[align] ?? [], setup.pageNumberStyle)}; vertical-align: ${edge}; padding-${edge}: ${offset}px; ${boxCss(line?.[align] ?? [])} }`,
       );
     })
     .join(" ");
 }
 
 function pageRules(setup: PrintSetup) {
-  const { margins, pageNumberStyle: style } = setup;
+  const { margins } = setup;
   const size = `size: ${setup.width}px ${setup.height}px; margin: ${setup.marginTop}px ${setup.marginRight}px ${setup.marginBottom}px ${setup.marginLeft}px;`;
   // The first page is a right-hand (odd) page; :left pages are the even ones.
   return [
-    `@page { ${size} ${marginBoxes(margins.odd, style)} }`,
-    setup.oddEven ? `@page :left { ${marginBoxes(margins.even, style)} }` : "",
+    `@page { ${size} ${marginBoxes(margins.odd, setup)} }`,
+    setup.oddEven ? `@page :left { ${marginBoxes(margins.even, setup)} }` : "",
     // counter-set (not counter-reset, which Chrome restarts on the next page) numbers the
     // first page from the start number.
-    `@page :first { counter-set: page ${setup.pageNumberStart}; ${marginBoxes(margins.first, style)} }`,
+    `@page :first { counter-set: page ${setup.pageNumberStart}; ${marginBoxes(margins.first, setup)} }`,
     // Named pages for sections (Layout › Orientation): each block asks for its section's.
     ...(["portrait", "landscape"] as const).map(
       (orientation) =>

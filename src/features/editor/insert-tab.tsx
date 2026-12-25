@@ -23,13 +23,19 @@ import { format } from "date-fns";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { toast } from "@/components/ui/toast";
 import { useTooltipTitle } from "@/hooks/use-user-settings";
 
-import { MarginTextForm } from "./margin-text-form";
+import { hasBandText, removeBandText, type Band } from "./header-footer";
 import { PageNumberMenu } from "./page-number-menu";
 import {
   LargeButton,
@@ -40,10 +46,20 @@ import {
   ToolbarButton,
 } from "./ribbon-controls";
 import { TableSizePicker, type TableSize } from "./table-size-picker";
-import { useDocumentSettings } from "./use-document-settings";
+import { useDocumentSettings, useHeaderFooter } from "./use-document-settings";
+import { useHeaderFooterEditing } from "./use-header-footer-editing";
 import type { EditorSnapshot } from "./use-editor-snapshot";
 
-export function InsertTab({ editor, snapshot }: { editor: Editor; snapshot: EditorSnapshot }) {
+export function InsertTab({
+  editor,
+  snapshot,
+  currentPage,
+}: {
+  editor: Editor;
+  snapshot: EditorSnapshot;
+  /** The page the cursor is on, from 1. */
+  currentPage: number;
+}) {
   const chain = () => editor.chain().focus();
 
   return (
@@ -108,8 +124,8 @@ export function InsertTab({ editor, snapshot }: { editor: Editor; snapshot: Edit
 
       <RibbonGroup label="Header & footer">
         <RibbonRow>
-          <MarginTextPopover band="header" />
-          <MarginTextPopover band="footer" />
+          <BandMenu band="header" currentPage={currentPage} />
+          <BandMenu band="footer" currentPage={currentPage} />
           <PageNumberMenu editor={editor} />
         </RibbonRow>
       </RibbonGroup>
@@ -372,22 +388,48 @@ function LinkPopover({ editor, snapshot }: { editor: Editor; snapshot: EditorSna
   );
 }
 
-/** Header or Footer: a line of text repeated in the top or bottom margin of every page. */
-function MarginTextPopover({ band }: { band: "header" | "footer" }) {
-  const [open, setOpen] = useState(false);
+/** Header or Footer: edit it on the page the cursor is on, or remove it from every page. */
+function BandMenu({ band, currentPage }: { band: Band; currentPage: number }) {
+  const tooltipTitle = useTooltipTitle();
+  const settings = useHeaderFooter();
+  const set = useDocumentSettings((s) => s.set);
+  const start = useHeaderFooterEditing((s) => s.start);
   const isHeader = band === "header";
-  const text = useDocumentSettings((s) => (isHeader ? s.headerText : s.footerText));
+  const used = hasBandText(settings, band);
 
   return (
-    <InsertPopover
-      label={isHeader ? "Header" : "Footer"}
-      tooltip={`Edit the text at the ${isHeader ? "top" : "bottom"} of every page`}
-      icon={isHeader ? <IconLayoutNavbar /> : <IconLayoutBottombar />}
-      pressed={text.trim().length > 0}
-      open={open}
-      onOpenChange={setOpen}
-    >
-      <MarginTextForm band={band} onDone={() => setOpen(false)} />
-    </InsertPopover>
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant="ghost"
+            title={tooltipTitle(`Edit the text at the ${isHeader ? "top" : "bottom"} of the pages`)}
+            aria-pressed={used}
+            className={MENU_TRIGGER_CLASS}
+          />
+        }
+      >
+        <MenuTriggerFace
+          icon={isHeader ? <IconLayoutNavbar /> : <IconLayoutBottombar />}
+          label={isHeader ? "Header" : "Footer"}
+        />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="start"
+        className="w-56"
+        // Editing takes the focus to the page; don't pull it back to this button.
+        finalFocus={() => useHeaderFooterEditing.getState().editing === null}
+      >
+        <DropdownMenuItem onClick={() => start(band, currentPage)}>
+          <span className="flex flex-col">
+            Edit {band}
+            <span className="text-xs text-muted-foreground">On the page at the cursor</span>
+          </span>
+        </DropdownMenuItem>
+        <DropdownMenuItem disabled={!used} onClick={() => set(removeBandText(settings, band))}>
+          Remove {band}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

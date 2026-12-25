@@ -233,8 +233,26 @@ describe("word round trip", () => {
 
   it("exports the header, footer and page number fields", async () => {
     const settings: HeaderFooterSettings = {
+      differentFirstPage: true,
+      differentOddEven: true,
+      firstHeader: { text: "Cover page", align: "center" },
+      firstFooter: { text: "", align: "left" },
+      evenHeader: { text: "Even pages", align: "left" },
+      evenFooter: { text: "", align: "left" },
+      headerFromTopMm: 12.5,
+      footerFromBottomMm: 12.5,
       headerText: "Quarterly report",
       headerAlign: "left",
+      headerRuns: [
+        { text: "Quarterly ", marks: [] },
+        {
+          text: "report",
+          marks: [
+            { type: "bold" },
+            { type: "textStyle", attrs: { fontFamily: "Georgia, serif", fontSize: "24px" } },
+          ],
+        },
+      ],
       footerText: "",
       footerAlign: "left",
       pageNumbers: "bottom-outside",
@@ -252,6 +270,8 @@ describe("word round trip", () => {
       doc: e.getJSON(),
       headerFooter: {
         margins: marginBands(settings),
+        headerOffset: 47,
+        footerOffset: 30,
         oddEven: true,
         differentFirst: true,
         pageNumberStyle: "lower-roman",
@@ -264,10 +284,19 @@ describe("word round trip", () => {
         .filter((n) => pattern.test(n))
         .map((n) => strFromU8(files[n]!))
         .join("\n");
-    expect(xml(/^word\/header\d*\.xml$/)).toContain("Quarterly report");
+    for (const text of ["Quarterly ", "Cover page", "Even pages"])
+      expect(xml(/^word\/header\d*\.xml$/)).toContain(text);
+    const formatted = xml(/^word\/header\d*\.xml$/)
+      .split("<w:r>")
+      .find((run) => run.includes(">report<"));
+    expect(formatted).toContain("<w:b/>");
+    expect(formatted).toContain('w:ascii="Georgia"');
+    expect(formatted).toContain('<w:sz w:val="36"/>');
     expect(xml(/^word\/footer\d*\.xml$/)).toContain("NUMPAGES");
     const documentXml = xml(/^word\/document\.xml$/);
     expect(documentXml).toContain("<w:titlePg");
+    expect(documentXml).toMatch(/w:pgMar[^>]*w:header="705"/);
+    expect(documentXml).toMatch(/w:pgMar[^>]*w:footer="450"/);
     expect(documentXml).toMatch(/w:pgNumType[^>]*w:start="3"/);
     expect(documentXml).toMatch(/w:pgNumType[^>]*lowerRoman/);
     expect(documentXml).toContain('w:type="even"');

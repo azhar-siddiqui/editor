@@ -34,6 +34,21 @@ export function sectionsOf(doc: ProseMirrorNode, first: Orientation): Section[] 
   return sections;
 }
 
+/** The section number, from 1, of every page, given where each page's first block starts. */
+export function pageSections(
+  doc: ProseMirrorNode,
+  first: Orientation,
+  startPositions: (number | null)[],
+): number[] {
+  const starts = sectionsOf(doc, first).map((section) => section.from);
+  let current = 1;
+  return startPositions.map((pos) => {
+    // A page without a start continues the block, and so the section, of the page before it.
+    if (pos !== null) current = Math.max(1, starts.filter((from) => from <= pos).length);
+    return current;
+  });
+}
+
 /** The orientation of the section that top-level position `pos` is in. */
 export function orientationAt(doc: ProseMirrorNode, pos: number, first: Orientation) {
   let orientation = first;

@@ -2,6 +2,7 @@ import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
 
 import { PARAGRAPH_STYLES, type StyleId } from "./document-presets";
+import { useHeaderFooterEditing } from "./use-header-footer-editing";
 import { getBlockSpacing, getBullet, getDocumentStyle, getNumbering } from "./extensions";
 
 export type TextAlignment = "left" | "center" | "right" | "justify";
@@ -20,7 +21,8 @@ const NODE_LABELS: Record<string, string> = {
   tableHeader: "Header cell",
 };
 
-function takeSnapshot(editor: Editor) {
+/** The formatting at the selection; also works in a header or footer's smaller editor. */
+function takeSelection(editor: Editor) {
   const textStyle = editor.getAttributes("textStyle");
   const style: StyleId = getDocumentStyle(editor);
   const alignment = (["left", "center", "right", "justify"] as const).find((value) =>
@@ -69,6 +71,12 @@ function takeSnapshot(editor: Editor) {
     alignment: alignment ?? ("left" satisfies TextAlignment),
     style,
     path,
+  };
+}
+
+function takeSnapshot(editor: Editor) {
+  return {
+    ...takeSelection(editor),
     words: editor.storage.characterCount.words(),
     characters: editor.storage.characterCount.characters(),
   };
@@ -79,4 +87,20 @@ export type EditorSnapshot = ReturnType<typeof takeSnapshot>;
 /** What the toolbar and panel need to know about the selection, refreshed on every change. */
 export function useEditorSnapshot(editor: Editor): EditorSnapshot {
   return useEditorState({ editor, selector: ({ editor: current }) => takeSnapshot(current) });
+}
+
+/**
+ * What formatting controls and Undo act on: the header or footer while one is edited, or else the
+ * document. A header or footer is one line of text, so `inBand` turns off paragraph-only controls.
+ */
+export function useFormatTarget(editor: Editor, snapshot: EditorSnapshot) {
+  const bandEditor = useHeaderFooterEditing((s) => s.bandEditor);
+  const band = useHeaderFooterEditing((s) => s.editing?.band);
+  const selection = useEditorState({
+    editor: bandEditor,
+    selector: ({ editor: current }) => current && takeSelection(current),
+  });
+  if (!bandEditor || !selection) return { editor, snapshot, inBand: false };
+  const path = [{ key: "block", label: band === "footer" ? "Footer" : "Header" }];
+  return { editor: bandEditor, snapshot: { ...snapshot, ...selection, path }, inBand: true };
 }

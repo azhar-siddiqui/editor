@@ -693,3 +693,14 @@ export const PAGE_NUMBER_STYLES = [
 ] as const;
 
 export type PageNumberStyleId = (typeof PAGE_NUMBER_STYLES)[number]["id"];
+
+/** A CSS font size ("12px", "11pt", "1.5em") in px, or null when it isn't a plain length. */
+export function fontSizeInPx(value: string) {
+  const match = /^(\d+(?:\.\d+)?)(px|pt|r?em)?$/.exec(value.trim());
+  if (!match) return null;
+  const size = Number(match[1]);
+  const unit = match[2];
+  if (unit === "pt") return (size * 4) / 3;
+  if (unit === "em" || unit === "rem") return size * 16;
+  return size;
+}
