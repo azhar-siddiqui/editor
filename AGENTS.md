@@ -64,9 +64,16 @@ Work in this order. It keeps changes right the first time and keeps context (tok
 - Keep command output short: pipe through `tail`, `head` or `grep` rather than dumping full logs.
 - When compacting, keep: the approved plan, files changed and why, decisions the user made, open TODOs and failing checks. Drop: file contents, full command output and exploration dead ends.
 
+# Branches
+
+- `main` is production and `dev` is development. Never commit or push to either; both change only by pull request.
+- Normal work: branch from `dev` as `<type>/<issue>-<short-name>` and open the pull request into `dev`. Types: `feature`, `fix`, `chore`, `docs`, `refactor`, `perf`, `test`, `build`, `ci`, `style`.
+- Only `release/<x.y.z>` (from `dev`) and `hotfix/<name>` (from `main`) merge into `main`. Afterwards, bring `main` back into `dev`.
+- Use the `branch-workflow` skill for the exact steps. The rules live in `scripts/branch-rules.sh`; change them there, with the test next to it.
+
 # Skills
 
-Skills live in `.claude/skills/`. `feature-plan`, `feature-build`, `feature-wrap` and `enforcing-solid-dry` are ours. The rest come from other people and are listed in `skills-lock.json`.
+Skills live in `.claude/skills/`. `feature-plan`, `feature-build`, `feature-wrap`, `branch-workflow` and `enforcing-solid-dry` are ours. The rest come from other people and are listed in `skills-lock.json`.
 
 **This file wins.** When a skill disagrees with `AGENTS.md`, follow this project and ignore that part of the skill. In particular:
 
@@ -179,14 +186,14 @@ This is a desktop document editor (Tauri 2 + React 19, Tiptap/ProseMirror) with 
 
 ## Guardrails (what enforces these rules)
 
-| Where                           | What runs                                                                          |
-| ------------------------------- | ---------------------------------------------------------------------------------- |
-| Editor                          | Oxc format + fix on save (`.vscode/settings.json`)                                 |
-| Claude Code                     | `.claude/hooks/lint-edited-file.sh` lints every file an agent edits                |
-| `pre-commit`                    | `vp staged`: format, fix, lint and type-check staged files                         |
-| `commit-msg`                    | Conventional Commits: `type(scope)?: summary`                                      |
-| `pre-push`                      | `vp check` + `vp test`                                                             |
-| CI (`.github/workflows/ci.yml`) | `vp check`, `vp test`, `vp build`; `cargo fmt --check`, `cargo clippy -D warnings` |
+| Where                           | What runs                                                                                                               |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Editor                          | Oxc format + fix on save (`.vscode/settings.json`)                                                                      |
+| Claude Code                     | `.claude/hooks/lint-edited-file.sh` lints every file an agent edits; `guard-branch.sh` blocks edits on `main` and `dev` |
+| `pre-commit`                    | Branch rules, then `vp staged`: format, fix, lint and type-check staged files                                           |
+| `commit-msg`                    | Conventional Commits: `type(scope)?: summary`                                                                           |
+| `pre-push`                      | Branch rules (no direct push to `main` or `dev`), then `vp check` + `vp test`                                           |
+| CI (`.github/workflows/ci.yml`) | `vp check`, `vp test`, `vp build`; `cargo fmt --check`, `cargo clippy -D warnings`; branch rules on pull requests       |
 
 - **Lint config** is the `lint` block in `vite.config.ts`: type-aware checks, React hooks, a11y, `no-floating-promises`, `switch-exhaustiveness-check`, kebab-case file names, named exports only, no import cycles, and the restricted imports (Base UI/Radix outside `ui/`, other icon/class/date libraries, `@tauri-apps/*` outside wrappers, deep `../../` imports).
 - **Design rules** are a local Oxlint plugin, `lint/design-system.js` (tests next to it). The `design/*` rules: `no-raw-elements`, `no-raw-colors` (palette classes, hex/rgb/oklch in classes and `style`), `no-dark-variant` (color utilities), `no-arbitrary-values` (lengths, radius, fonts), `no-cursor-classes`, `no-native-scroll`, `no-heavy-elevation`, `icon-button-label`, `no-manual-number-format`. They read `className`, `cn()`/`cva()` arguments and `*_CLASS` constants. `src/components/ui/` is exempt.
