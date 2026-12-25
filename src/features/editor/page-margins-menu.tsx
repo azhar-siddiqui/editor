@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { useTooltipTitle } from "@/hooks/use-user-settings";
 import { formatMeasure } from "@/lib/format";
 
 import { CUSTOM_MARGIN_MM, PAGE_MARGINS, type PageMarginId } from "./document-presets";
@@ -38,6 +39,7 @@ export function marginsDetail({ topMm, bottomMm, leftMm, rightMm }: PageMargins)
 
 /** Layout › Margins: Word's presets, and custom margins for each side. */
 export function PageMarginsMenu() {
+  const tooltipTitle = useTooltipTitle();
   const margins = useDocumentSettings((s) => s.margins);
   const custom = useDocumentSettings((s) => s.customMargins);
   const set = useDocumentSettings((s) => s.set);
@@ -47,7 +49,13 @@ export function PageMarginsMenu() {
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
-          render={<Button variant="ghost" title="Page margins" className={MENU_TRIGGER_CLASS} />}
+          render={
+            <Button
+              variant="ghost"
+              title={tooltipTitle("Page margins")}
+              className={MENU_TRIGGER_CLASS}
+            />
+          }
         >
           <MenuTriggerFace icon={<IconBoxMargin />} label="Margins" />
         </DropdownMenuTrigger>

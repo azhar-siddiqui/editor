@@ -27,6 +27,7 @@ import {
 } from "./extensions";
 import { importDocx } from "./import-docx";
 import { INITIAL_CONTENT } from "./initial-content";
+import { useDocumentSettings } from "./use-document-settings";
 
 const SETUP = {
   title: "T",
@@ -233,8 +234,26 @@ describe("word round trip", () => {
 
   it("exports the header, footer and page number fields", async () => {
     const settings: HeaderFooterSettings = {
+      differentFirstPage: true,
+      differentOddEven: true,
+      firstHeader: { text: "Cover page", align: "center" },
+      firstFooter: { text: "", align: "left" },
+      evenHeader: { text: "Even pages", align: "left" },
+      evenFooter: { text: "", align: "left" },
+      headerFromTopMm: 12.5,
+      footerFromBottomMm: 12.5,
       headerText: "Quarterly report",
       headerAlign: "left",
+      headerRuns: [
+        { text: "Quarterly ", marks: [] },
+        {
+          text: "report",
+          marks: [
+            { type: "bold" },
+            { type: "textStyle", attrs: { fontFamily: "Georgia, serif", fontSize: "24px" } },
+          ],
+        },
+      ],
       footerText: "",
       footerAlign: "left",
       pageNumbers: "bottom-outside",
@@ -252,6 +271,8 @@ describe("word round trip", () => {
       doc: e.getJSON(),
       headerFooter: {
         margins: marginBands(settings),
+        headerOffset: 47,
+        footerOffset: 30,
         oddEven: true,
         differentFirst: true,
         pageNumberStyle: "lower-roman",
@@ -264,10 +285,19 @@ describe("word round trip", () => {
         .filter((n) => pattern.test(n))
         .map((n) => strFromU8(files[n]!))
         .join("\n");
-    expect(xml(/^word\/header\d*\.xml$/)).toContain("Quarterly report");
+    for (const text of ["Quarterly ", "Cover page", "Even pages"])
+      expect(xml(/^word\/header\d*\.xml$/)).toContain(text);
+    const formatted = xml(/^word\/header\d*\.xml$/)
+      .split("<w:r>")
+      .find((run) => run.includes(">report<"));
+    expect(formatted).toContain("<w:b/>");
+    expect(formatted).toContain('w:ascii="Georgia"');
+    expect(formatted).toContain('<w:sz w:val="36"/>');
     expect(xml(/^word\/footer\d*\.xml$/)).toContain("NUMPAGES");
     const documentXml = xml(/^word\/document\.xml$/);
     expect(documentXml).toContain("<w:titlePg");
+    expect(documentXml).toMatch(/w:pgMar[^>]*w:header="705"/);
+    expect(documentXml).toMatch(/w:pgMar[^>]*w:footer="450"/);
     expect(documentXml).toMatch(/w:pgNumType[^>]*w:start="3"/);
     expect(documentXml).toMatch(/w:pgNumType[^>]*lowerRoman/);
     expect(documentXml).toContain('w:type="even"');
@@ -327,6 +357,53 @@ describe("word round trip", () => {
     expect(styles).toMatch(/w:color w:val="0055aa"/i);
   });
 
+  it("exports page borders and a watermark, with or without headers", async () => {
+    const unzip = async (extra: Partial<Parameters<typeof exportDocx>[0]>) => {
+      const blob = await exportDocx({
+        ...SETUP,
+        doc: make("<p>Hi</p>").getJSON(),
+        watermark: 'A & "B"',
+        pageBorder: "double",
+        ...extra,
+      });
+      const files = unzipSync(new Uint8Array(await blob.arrayBuffer()));
+      return Object.entries(files).map(([name, data]) => ({ name, xml: strFromU8(data) }));
+    };
+    const isHeader = ({ name }: { name: string }) => /word\/header\d+\.xml/.test(name);
+
+    const plain = await unzip({});
+    const body = plain.find(({ name }) => name === "word/document.xml")!.xml;
+    expect(body).toMatch(/<w:pgBorders[^>]*w:offsetFrom="page"/);
+    expect(body).toMatch(/<w:top w:val="double"[^>]*w:space="24"/);
+    expect(plain.filter(isHeader)).toHaveLength(1);
+
+    const settings = {
+      ...useDocumentSettings.getInitialState(),
+      headerText: "Report",
+      differentFirstPage: true,
+      differentOddEven: true,
+    };
+    const headers = (
+      await unzip({
+        headerFooter: {
+          margins: marginBands(settings),
+          headerOffset: 47,
+          footerOffset: 47,
+          oddEven: true,
+          differentFirst: true,
+          pageNumberStyle: "decimal",
+          pageNumberStart: 1,
+        },
+      })
+    ).filter(isHeader);
+    expect(headers).toHaveLength(3);
+    for (const { xml } of headers) {
+      const shapes = new DOMParser().parseFromString(xml, "text/xml");
+      expect(shapes.querySelector("parsererror")).toBeNull();
+      expect(xml).toMatch(/<v:textpath[^>]*string="A &(amp|#38); &(quot|#34);B&(quot|#34);"/);
+    }
+  });
+
   it("exports a landscape section between portrait pages", async () => {
     const e = make(
       '<p>first</p><div data-type="section-break" data-orientation="landscape"></div><p>wide</p><div data-type="section-break" data-orientation="portrait"></div><p>last</p>',
@@ -354,6 +431,19 @@ describe("word round trip", () => {
     e.commands.insertTable({ rows: 2, cols: 2, withHeaderRow: true });
     const { html } = await roundTrip(e);
     expect(html.match(/<th[ >]/g)).toHaveLength(2);
+  });
+
+  it("exports column widths and row heights", async () => {
+    const xml = await documentXml(
+      make(
+        '<table><tbody><tr style="height: 80px"><td rowspan="2" colwidth="156"><p>a</p></td><td colwidth="468"><p>b</p></td></tr><tr><td colwidth="468"><p>c</p></td></tr></tbody></table>',
+      ),
+    );
+    expect(xml).toMatch(/<w:gridCol w:w="2340"\/><w:gridCol w:w="7020"\/>/);
+    // The second row's only cell sits in the second column, under the merged one.
+    expect(xml.match(/<w:tcW[^>]*w:w="7020"/g)).toHaveLength(2);
+    expect(xml).toMatch(/<w:trHeight[^>]*w:val="1200"/);
+    expect(xml.match(/<w:trHeight/g)).toHaveLength(1);
   });
 
   it("exports the start number of a numbered list", async () => {

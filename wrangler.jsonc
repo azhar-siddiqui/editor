@@ -8,4 +8,7 @@
     "directory": "./dist",
     "not_found_handling": "single-page-application",
   },
+  // `wrangler preview`, which Cloudflare runs for every branch except main, fails without this
+  // block. Empty means previews need no settings of their own.
+  "previews": {},
 }

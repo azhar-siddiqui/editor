@@ -23,6 +23,7 @@ import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useTooltipTitle } from "@/hooks/use-user-settings";
 import { ACCENTS, FONTS, LAYOUTS, RADII, type LayoutId } from "./appearance";
 import { useAppearance } from "./appearance-provider";
 import { LayoutPreview } from "./layout-preview";
@@ -38,6 +39,7 @@ const OPTION_CLASS =
   "h-auto min-w-0 flex-1 border border-border py-1.5 font-normal text-muted-foreground hover:text-foreground data-pressed:border-primary/50 data-pressed:bg-accent data-pressed:font-medium data-pressed:text-accent-foreground";
 
 export function AppearanceMenu() {
+  const tooltipTitle = useTooltipTitle();
   const { theme, setTheme } = useTheme();
   const { appearance, setAppearance, resetAppearance } = useAppearance();
 
@@ -114,7 +116,7 @@ export function AppearanceMenu() {
                       key={accent.id}
                       value={accent.id}
                       aria-label={accent.label}
-                      title={accent.label}
+                      title={tooltipTitle(accent.label)}
                       className={cn(OPTION_CLASS, "flex-col gap-1.5 py-2 text-xs")}
                     >
                       {/* Swatch previews the accent itself, so it's the one place a raw color is right. */}
@@ -185,7 +187,7 @@ export function AppearanceMenu() {
                     <ToggleGroupItem
                       key={l.id}
                       value={l.id}
-                      title={l.description}
+                      title={tooltipTitle(l.description)}
                       className={cn(OPTION_CLASS, "flex-col gap-1.5 p-1.5 pb-1 text-xs")}
                     >
                       <LayoutPreview layout={l.id} />
@@ -245,6 +247,7 @@ function SingleChoice({
   onChange: (value: string) => void;
   options: Array<{ value: string; content: React.ReactNode; title?: string }>;
 }) {
+  const tooltipTitle = useTooltipTitle();
   return (
     <ToggleGroup
       aria-labelledby={labelId}
@@ -257,7 +260,7 @@ function SingleChoice({
         <ToggleGroupItem
           key={o.value}
           value={o.value}
-          title={o.title}
+          title={tooltipTitle(o.title)}
           size="sm"
           className={OPTION_CLASS}
         >

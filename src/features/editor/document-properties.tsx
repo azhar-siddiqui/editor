@@ -1,11 +1,6 @@
-import {
-  IconFileHorizontal,
-  IconRectangleVertical,
-  IconSlash,
-  IconTrash,
-} from "@tabler/icons-react";
+import { IconFileHorizontal, IconRectangleVertical, IconTrash } from "@tabler/icons-react";
 import type { Editor } from "@tiptap/core";
-import { useId, useState, type KeyboardEvent } from "react";
+import { useId } from "react";
 import { useShallow } from "zustand/react/shallow";
 
 import {
@@ -20,14 +15,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-  InputGroupText,
-} from "@/components/ui/input-group";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Field, FieldLabel } from "@/components/ui/field";
 import {
   Select,
   SelectContent,
@@ -62,7 +50,9 @@ import {
   type PageNumberStyleId,
   type PageSizeId,
 } from "./document-presets";
-import { MarginTextForm } from "./margin-text-form";
+import { BandDistanceFields } from "./band-distance-fields";
+import { ColorSwatch } from "./color-swatch";
+import { NumberField } from "./number-field";
 import { parseMarginCentimetres } from "./page-margins-menu";
 import { parsePageCentimetres } from "./page-size-menu";
 import { PanelSection } from "./panel-section";
@@ -72,6 +62,7 @@ import {
   useDocumentSettings,
   type PageMargins,
 } from "./use-document-settings";
+import { useHeaderFooterEditing } from "./use-header-footer-editing";
 import type { PageOrientation } from "./use-page-orientation";
 
 /** Millimetres as centimetres for an input, e.g. `2.54`. */
@@ -132,15 +123,18 @@ function parsePageNumberStart(value: string) {
 export function DocumentProperties({
   editor,
   orientation,
+  currentPage,
 }: {
   editor: Editor;
   orientation: PageOrientation;
+  /** The page the cursor is on, from 1. */
+  currentPage: number;
 }) {
   return (
     <>
       <PageSetupSection orientation={orientation} />
       <Separator />
-      <HeaderFooterSection />
+      <HeaderFooterSection currentPage={currentPage} />
       <Separator />
       <PageNumbersSection />
       <Separator />
@@ -285,28 +279,67 @@ function PageSetupSection({ orientation }: { orientation: PageOrientation }) {
   );
 }
 
-/** Edit header / Edit footer: the Insert tab's header and footer form, in a popover. */
-function EditMarginTextButton({ band }: { band: "header" | "footer" }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger render={<Button variant="secondary" size="sm" />}>
-        {band === "header" ? "Edit header" : "Edit footer"}
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-72">
-        <MarginTextForm band={band} onDone={() => setOpen(false)} />
-      </PopoverContent>
-    </Popover>
-  );
-}
+/** Edit header, Edit footer and the options of the Header & Footer tab. */
+function HeaderFooterSection({ currentPage }: { currentPage: number }) {
+  const id = useId();
+  const editing = useHeaderFooterEditing((s) => s.editing);
+  const showDocumentText = useHeaderFooterEditing((s) => s.showDocumentText);
+  const { start, close, setShowDocumentText } = useHeaderFooterEditing.getState();
+  const differentFirstPage = useDocumentSettings((s) => s.differentFirstPage);
+  const differentOddEven = useDocumentSettings((s) => s.differentOddEven);
+  const set = useDocumentSettings((s) => s.set);
 
-function HeaderFooterSection() {
   return (
     <PanelSection title="Header & footer">
       <div className="flex flex-wrap gap-2">
-        <EditMarginTextButton band="header" />
-        <EditMarginTextButton band="footer" />
+        {(["header", "footer"] as const).map((band) => (
+          <Button
+            key={band}
+            size="sm"
+            variant={editing?.band === band ? "default" : "secondary"}
+            aria-pressed={editing?.band === band}
+            onClick={() => start(band, editing?.page ?? currentPage)}
+          >
+            Edit {band}
+          </Button>
+        ))}
+        {editing && (
+          <Button size="sm" variant="ghost" onClick={close}>
+            Close
+          </Button>
+        )}
       </div>
+      <Field orientation="horizontal">
+        <Switch
+          id={`${id}-first`}
+          checked={differentFirstPage}
+          onCheckedChange={(checked) => set({ differentFirstPage: checked })}
+        />
+        <FieldLabel htmlFor={`${id}-first`} className="font-normal">
+          Different first page
+        </FieldLabel>
+      </Field>
+      <Field orientation="horizontal">
+        <Switch
+          id={`${id}-odd-even`}
+          checked={differentOddEven}
+          onCheckedChange={(checked) => set({ differentOddEven: checked })}
+        />
+        <FieldLabel htmlFor={`${id}-odd-even`} className="font-normal">
+          Different odd & even pages
+        </FieldLabel>
+      </Field>
+      <BandDistanceFields />
+      <Field orientation="horizontal">
+        <Switch
+          id={`${id}-text`}
+          checked={showDocumentText}
+          onCheckedChange={(checked) => setShowDocumentText(checked)}
+        />
+        <FieldLabel htmlFor={`${id}-text`} className="font-normal">
+          Show document text while editing
+        </FieldLabel>
+      </Field>
     </PanelSection>
   );
 }
@@ -420,24 +453,6 @@ const COLOR_FIELDS = [
   { key: "accentColor", label: "Accent", options: TEXT_COLORS },
 ] as const;
 
-/** A color's swatch, or a crossed-out square for no color. */
-function Swatch({ color }: { color: string | null }) {
-  return color ? (
-    <span
-      aria-hidden
-      className="size-4 shrink-0 rounded-sm border border-border"
-      style={{ background: color }}
-    />
-  ) : (
-    <span
-      aria-hidden
-      className="flex size-4 shrink-0 items-center justify-center rounded-sm border border-border text-muted-foreground"
-    >
-      <IconSlash className="size-3.5" />
-    </span>
-  );
-}
-
 function ColorSelect({
   label,
   options,
@@ -467,7 +482,7 @@ function ColorSelect({
           <SelectValue>
             {(current: string) => (
               <>
-                <Swatch color={current === NO_COLOR ? null : current} />
+                <ColorSwatch color={current === NO_COLOR ? null : current} />
                 {items.find((item) => item.value === current)?.label ?? "No color"}
               </>
             )}
@@ -476,7 +491,7 @@ function ColorSelect({
         <SelectContent>
           {items.map((item) => (
             <SelectItem key={item.value} value={item.value}>
-              <Swatch color={item.value === NO_COLOR ? null : item.value} />
+              <ColorSwatch color={item.value === NO_COLOR ? null : item.value} />
               {item.label}
             </SelectItem>
           ))}
@@ -509,66 +524,6 @@ function ColorsSection() {
         />
       ))}
     </PanelSection>
-  );
-}
-
-/**
- * A number typed in a text box and applied on Enter or when the box loses focus; Escape puts
- * the value back. Give it a `key` from its value so it shows changes made elsewhere.
- */
-function NumberField({
-  label,
-  unit,
-  value,
-  parse,
-  error,
-  disabled,
-  onCommit,
-}: {
-  label: string;
-  unit?: string;
-  value: string;
-  parse: (text: string) => number | null;
-  error: string;
-  disabled?: boolean;
-  onCommit: (value: number) => void;
-}) {
-  const id = useId();
-  const [draft, setDraft] = useState(value);
-  const parsed = parse(draft);
-  const invalid = parsed === null || undefined;
-
-  const commit = () => {
-    if (draft !== value && parsed !== null) onCommit(parsed);
-  };
-  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === "Enter") commit();
-    if (event.key === "Escape") setDraft(value);
-  };
-
-  return (
-    <Field data-invalid={invalid}>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <InputGroup>
-        <InputGroupInput
-          id={id}
-          inputMode={unit ? "decimal" : "numeric"}
-          aria-invalid={invalid}
-          disabled={disabled}
-          className="tabular-nums"
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          onBlur={commit}
-          onKeyDown={onKeyDown}
-        />
-        {unit && (
-          <InputGroupAddon align="inline-end">
-            <InputGroupText>{unit}</InputGroupText>
-          </InputGroupAddon>
-        )}
-      </InputGroup>
-      {invalid && <FieldError>{error}</FieldError>}
-    </Field>
   );
 }
 

@@ -2,13 +2,33 @@
 
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
 import { cn } from "cn";
+import { createContext, useContext } from "react";
 
-function TooltipProvider({ delay = 0, ...props }: TooltipPrimitive.Provider.Props) {
-  return <TooltipPrimitive.Provider data-slot="tooltip-provider" delay={delay} {...props} />;
+const TooltipsDisabledContext = createContext(false);
+
+function TooltipProvider({
+  delay = 0,
+  disabled = false,
+  ...props
+}: TooltipPrimitive.Provider.Props & {
+  /** Turns off every tooltip inside the provider. */
+  disabled?: boolean;
+}) {
+  return (
+    <TooltipsDisabledContext value={disabled}>
+      <TooltipPrimitive.Provider data-slot="tooltip-provider" delay={delay} {...props} />
+    </TooltipsDisabledContext>
+  );
 }
 
-function Tooltip<Payload = unknown>({ ...props }: TooltipPrimitive.Root.Props<Payload>) {
-  return <TooltipPrimitive.Root data-slot="tooltip" {...props} />;
+function Tooltip<Payload = unknown>({
+  disabled = false,
+  ...props
+}: TooltipPrimitive.Root.Props<Payload>) {
+  const allDisabled = useContext(TooltipsDisabledContext);
+  return (
+    <TooltipPrimitive.Root data-slot="tooltip" disabled={disabled || allDisabled} {...props} />
+  );
 }
 
 /** One tooltip for many triggers (`handle` on both); see `createDropdownMenuHandle`. */
@@ -47,12 +67,12 @@ function TooltipContent({
           {...props}
         >
           {children}
-          <TooltipPrimitive.Arrow className="z-50 size-2.5 translate-y-[calc(-50%-2px)] rotate-45 rounded-[2px] bg-foreground fill-foreground data-[side=bottom]:top-1 data-[side=inline-end]:top-1/2! data-[side=inline-end]:-left-1 data-[side=inline-end]:-translate-y-1/2 data-[side=inline-start]:top-1/2! data-[side=inline-start]:-right-1 data-[side=inline-start]:-translate-y-1/2 data-[side=left]:top-1/2! data-[side=left]:-right-1 data-[side=left]:-translate-y-1/2 data-[side=right]:top-1/2! data-[side=right]:-left-1 data-[side=right]:-translate-y-1/2 data-[side=top]:-bottom-2.5" />
+          <TooltipPrimitive.Arrow className="z-50 size-2.5 translate-y-[calc(-50%-2px)] rotate-45 rounded-xs bg-foreground fill-foreground data-[side=bottom]:top-1 data-[side=inline-end]:top-1/2! data-[side=inline-end]:-left-1 data-[side=inline-end]:-translate-y-1/2 data-[side=inline-start]:top-1/2! data-[side=inline-start]:-right-1 data-[side=inline-start]:-translate-y-1/2 data-[side=left]:top-1/2! data-[side=left]:-right-1 data-[side=left]:-translate-y-1/2 data-[side=right]:top-1/2! data-[side=right]:-left-1 data-[side=right]:-translate-y-1/2 data-[side=top]:-bottom-2.5" />
         </TooltipPrimitive.Popup>
       </TooltipPrimitive.Positioner>
     </TooltipPrimitive.Portal>
   );
 }
 
+export { createTooltipHandle, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger };
 export type { TooltipHandle };
-export { createTooltipHandle, Tooltip, TooltipTrigger, TooltipContent, TooltipProvider };

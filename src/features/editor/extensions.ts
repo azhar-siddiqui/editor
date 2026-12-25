@@ -21,6 +21,7 @@ import {
 import { FindReplace } from "./find-replace";
 import { FitTableView } from "./fit-table-view";
 import { PageBreak, PageLayout, PageNumberField, SectionBreak } from "./page-layout";
+import { TableResize } from "./table-resize";
 
 /** Paragraph variants that aren't headings ("Title", "Quote", …). */
 type BlockStyle = Exclude<StyleId, "normal" | `heading-${HeadingLevel}`>;
@@ -357,7 +358,7 @@ function shiftIndent(
  * data-font-weight with a --font-weight variable (editor.css), not an inline font-weight, so
  * the Bold mark's own parse rule doesn't take Medium or Semibold text for bold on reload.
  */
-const FontWeight = Extension.create({
+export const FontWeight = Extension.create({
   name: "fontWeight",
 
   addGlobalAttributes() {
@@ -405,7 +406,7 @@ const FontWeight = Extension.create({
  * often sets black on every run; the color is kept as is, and also passed as --text-color so
  * editor.css can lighten it on the dark page, like Word's and Docs' dark modes.
  */
-const ThemedColor = Color.extend({
+export const ThemedColor = Color.extend({
   addGlobalAttributes() {
     return [
       {
@@ -475,7 +476,9 @@ export function createExtensions() {
     TaskList,
     TaskItem.configure({ nested: true }),
     Image.configure({ allowBase64: true }),
-    TableKit.configure({ table: { resizable: true, View: FitTableView } }),
+    // TableResize replaces the built-in column resizer, which only knows px-wide tables.
+    TableKit.configure({ table: { resizable: false, View: FitTableView } }),
+    TableResize,
     CharacterCount,
     Placeholder.configure({ placeholder: "Start writing…" }),
     DocumentStyles,

@@ -10,6 +10,7 @@ import {
   PARAGRAPH_SPACINGS,
   ZOOM_LEVELS,
   type Orientation,
+  type PageBorderId,
   type PageMarginId,
   type PageSizeId,
   type ParagraphSpacingId,
@@ -29,7 +30,14 @@ export interface PageMargins {
   rightMm: number;
 }
 
-export type RibbonTab = "home" | "insert" | "design" | "layout" | "view";
+export type RibbonTab =
+  | "home"
+  | "insert"
+  | "design"
+  | "layout"
+  | "view"
+  | "settings"
+  | "header-footer";
 
 interface DocumentSettings extends HeaderFooterSettings {
   /** The name the user gave the document; "" while untitled. Used for exported file names. */
@@ -52,10 +60,32 @@ interface DocumentSettings extends HeaderFooterSettings {
   textColor: string | null;
   /** Headings and links. */
   accentColor: string | null;
+  /** Pale diagonal text behind every page; "" for none. */
+  watermark: string;
+  pageBorder: PageBorderId;
   set: (patch: Partial<Omit<DocumentSettings, "set" | "zoomBy">>) => void;
   /** Steps through ZOOM_LEVELS: 1 zooms in, -1 zooms out. */
   zoomBy: (step: 1 | -1) => void;
 }
+
+/** The page colors offered before version 1 of the saved settings, and the nearest new ones. */
+const OLD_PAGE_COLORS: Record<string, string> = {
+  "color-mix(in oklab, var(--primary) 12%, var(--card))": "var(--page-lavender)",
+  "color-mix(in oklab, var(--warning) 20%, var(--card))": "var(--page-cream)",
+  "color-mix(in oklab, var(--success) 16%, var(--card))": "var(--page-mint)",
+  "color-mix(in oklab, var(--info) 16%, var(--card))": "var(--page-sky)",
+  "color-mix(in oklab, var(--destructive) 12%, var(--card))": "var(--page-rose)",
+  "var(--muted)": "var(--page-gray)",
+};
+
+export function replaceOldPageColor(stored: unknown) {
+  const settings = stored as Partial<DocumentSettings>;
+  const color = settings.pageColor;
+  return color ? { ...settings, pageColor: OLD_PAGE_COLORS[color] ?? color } : settings;
+}
+
+/** How the editor looks on screen; none of it changes the document. */
+export const DEFAULT_VIEW = { panelOpen: true, statusBarVisible: true, zoom: 1 };
 
 /** View and page setup for the editor, kept across reloads. */
 export const useDocumentSettings = create<DocumentSettings>()(
@@ -63,9 +93,7 @@ export const useDocumentSettings = create<DocumentSettings>()(
     (set, get) => ({
       documentName: "",
       ribbonTab: "home",
-      panelOpen: true,
-      statusBarVisible: true,
-      zoom: 1,
+      ...DEFAULT_VIEW,
       themeId: "office",
       paragraphSpacing: "normal",
       pageSize: "a4",
@@ -76,6 +104,16 @@ export const useDocumentSettings = create<DocumentSettings>()(
       pageColor: null,
       textColor: null,
       accentColor: null,
+      watermark: "",
+      pageBorder: "none",
+      differentFirstPage: false,
+      differentOddEven: false,
+      firstHeader: { text: "", align: "left" },
+      firstFooter: { text: "", align: "left" },
+      evenHeader: { text: "", align: "left" },
+      evenFooter: { text: "", align: "left" },
+      headerFromTopMm: 12.5,
+      footerFromBottomMm: 12.5,
       headerText: "",
       headerAlign: "left",
       footerText: "",
@@ -97,38 +135,13 @@ export const useDocumentSettings = create<DocumentSettings>()(
     }),
     {
       name: "editor-settings",
+      version: 1,
+      migrate: (stored, version) =>
+        (version < 1 ? replaceOldPageColor(stored) : stored) as DocumentSettings,
       partialize: ({ set: _set, zoomBy: _zoomBy, ...settings }) => settings,
     },
   ),
 );
-
-/**
- * Page width, height and margins in CSS pixels for the current page setup. `width` and `height`
- * are the first section's (the document's orientation); `sizes` has both orientations, for
- * documents with landscape and portrait pages.
- */
-export function usePageGeometry() {
-  const pageSize = useDocumentSettings((s) => s.pageSize);
-  const orientation = useDocumentSettings((s) => s.orientation);
-  const marginsId = useDocumentSettings((s) => s.margins);
-  const customPageSize = useDocumentSettings((s) => s.customPageSize);
-  const customMargins = useDocumentSettings((s) => s.customMargins);
-
-  const size = resolvePageSize(pageSize, customPageSize);
-  const width = mmToPx(size.widthMm);
-  const height = mmToPx(size.heightMm);
-  const sizes: Record<Orientation, { width: number; height: number }> = {
-    portrait: { width, height },
-    landscape: { width: height, height: width },
-  };
-
-  return {
-    ...sizes[orientation],
-    orientation,
-    sizes,
-    ...marginsPx(resolveMargins(marginsId, customMargins), width, height),
-  };
-}
 
 /**
  * Margins in CSS px for a page of `width` × `height` px. On small pages (A6, envelopes) wide
@@ -153,8 +166,6 @@ export function resolveMargins(
   if (id === "custom") return { label: "Custom", ...custom };
   return PAGE_MARGINS.find((m) => m.id === id) ?? PAGE_MARGINS[1];
 }
-
-export type PageGeometry = ReturnType<typeof usePageGeometry>;
 
 /** The page size for a size setting: a preset, or the custom size (in millimetres). */
 export function resolvePageSize(
@@ -193,10 +204,20 @@ export function useDocumentVariables(): Record<string, string> {
 export function useHeaderFooter(): HeaderFooterSettings {
   return useDocumentSettings(
     useShallow((s) => ({
+      differentFirstPage: s.differentFirstPage,
+      differentOddEven: s.differentOddEven,
+      firstHeader: s.firstHeader,
+      firstFooter: s.firstFooter,
+      evenHeader: s.evenHeader,
+      evenFooter: s.evenFooter,
+      headerFromTopMm: s.headerFromTopMm,
+      footerFromBottomMm: s.footerFromBottomMm,
       headerText: s.headerText,
       headerAlign: s.headerAlign,
+      headerRuns: s.headerRuns,
       footerText: s.footerText,
       footerAlign: s.footerAlign,
+      footerRuns: s.footerRuns,
       pageNumbers: s.pageNumbers,
       pageNumberFormat: s.pageNumberFormat,
       numberFirstPage: s.numberFirstPage,

@@ -1,4 +1,5 @@
 import type { Editor } from "@tiptap/core";
+import type { Transaction } from "@tiptap/pm/state";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { TableMap } from "@tiptap/pm/tables";
 import { useEffect, useState } from "react";
@@ -7,13 +8,15 @@ import type { Orientation, PageNumberFormatId } from "./document-presets";
 import { marginText, pageNumberTokens } from "./header-footer";
 import {
   PAGE_NUMBER_FIELD_SELECTOR,
+  RELAYOUT_META,
   SECTION_GEOMETRY_META,
   pageLayoutKey,
   type SectionGeometry,
   type Spacer,
 } from "./page-layout";
 import { orientationsOf } from "./page-sections";
-import { useDocumentSettings, type PageGeometry } from "./use-document-settings";
+import { useDocumentSettings } from "./use-document-settings";
+import type { PageGeometry } from "./use-page-geometry";
 
 /** Gap between pages on screen, in CSS px. */
 export const PAGE_GAP = 24;
@@ -274,11 +277,16 @@ export function usePageLayout(editor: Editor, page: PageGeometry): PageLayout {
       queueMicrotask(measure);
     };
 
+    const onTransaction = ({ transaction }: { transaction: Transaction }) => {
+      if (transaction.getMeta(RELAYOUT_META)) schedule();
+    };
+
     schedule();
     const observer = new ResizeObserver(schedule);
     observer.observe(view.dom);
     editor.on("update", schedule);
     editor.on("selectionUpdate", schedule);
+    editor.on("transaction", onTransaction);
     // Number style and start (Format page numbers…) change what the fields show.
     const unsubscribe = useDocumentSettings.subscribe(schedule);
     void document.fonts.ready.then(schedule);
@@ -287,6 +295,7 @@ export function usePageLayout(editor: Editor, page: PageGeometry): PageLayout {
       unsubscribe();
       editor.off("update", schedule);
       editor.off("selectionUpdate", schedule);
+      editor.off("transaction", onTransaction);
       // Fresh layout next time (e.g. after the page size changes).
       if (!view.isDestroyed) {
         view.dispatch(

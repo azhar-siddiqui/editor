@@ -7,7 +7,7 @@ description: Build an approved plan for this document editor on its own branch, 
 
 1. Confirm a person approved the plan. If not, run `/feature-plan` first.
 2. Run `git status`. If there are changes you did not make, ask before going on.
-3. Create a branch from an up-to-date `main`: `<type>/<issue>-<short-name>`, or `<type>/<short-name>` when there is no issue.
+3. Create a branch from an up-to-date `dev`, following the `branch-workflow` skill: `<type>/<issue>-<short-name>`, or `<type>/<short-name>` when there is no issue.
 4. Build only what the plan names, following `AGENTS.md`. Write tests with the code. If the plan turns out wrong, stop and explain.
 5. Do not commit while building. Leave the changes in the working tree until a person approves the commit in step 8.
 6. Run `vp check` and `vp test`. For Rust changes, also run `cargo fmt --check` and `cargo clippy --all-targets --locked -- -D warnings` in `src-tauri/`.

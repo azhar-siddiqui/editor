@@ -23,6 +23,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useTooltipTitle } from "@/hooks/use-user-settings";
 import { formatPercent } from "@/lib/format";
 
 import { DOCUMENT_THEMES, PARAGRAPH_SPACINGS, type Orientation } from "./document-presets";
@@ -34,6 +35,7 @@ import {
   RibbonRow,
   ShortcutKeys,
 } from "./ribbon-controls";
+import { PageBordersMenu, PageColorMenu, WatermarkMenu } from "./page-background-menus";
 import { PageMarginsMenu } from "./page-margins-menu";
 import { PageSizeMenu } from "./page-size-menu";
 import type { PageOrientation } from "./use-page-orientation";
@@ -129,6 +131,13 @@ export function DesignTab() {
           />
         </RibbonRow>
       </RibbonGroup>
+      <RibbonGroup label="Page background">
+        <RibbonRow>
+          <WatermarkMenu />
+          <PageColorMenu />
+          <PageBordersMenu />
+        </RibbonRow>
+      </RibbonGroup>
     </>
   );
 }
@@ -143,6 +152,7 @@ const ORIENTATIONS: { id: Orientation; label: string; icon: Icon }[] = [
  * cursor (or the selected pages), or every page from this one on.
  */
 function OrientationMenu({ orientation }: { orientation: PageOrientation }) {
+  const tooltipTitle = useTooltipTitle();
   const TriggerIcon =
     (orientation.document ?? orientation.current) === "landscape"
       ? IconFileHorizontal
@@ -154,7 +164,7 @@ function OrientationMenu({ orientation }: { orientation: PageOrientation }) {
         render={
           <Button
             variant="ghost"
-            title="Portrait or landscape pages"
+            title={tooltipTitle("Portrait or landscape pages")}
             className={MENU_TRIGGER_CLASS}
           />
         }
