@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { useTooltipTitle } from "@/hooks/use-user-settings";
 import { formatMeasure } from "@/lib/format";
 
 import { CUSTOM_PAGE_SIZE_MM, PAGE_SIZES, type PageSizeId } from "./document-presets";
@@ -41,6 +42,7 @@ const GROUPS = [
 
 /** Layout › Size: every standard paper and envelope size, and a custom size. */
 export function PageSizeMenu() {
+  const tooltipTitle = useTooltipTitle();
   const pageSize = useDocumentSettings((s) => s.pageSize);
   const custom = useDocumentSettings((s) => s.customPageSize);
   const set = useDocumentSettings((s) => s.set);
@@ -50,7 +52,13 @@ export function PageSizeMenu() {
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
-          render={<Button variant="ghost" title="Paper size" className={MENU_TRIGGER_CLASS} />}
+          render={
+            <Button
+              variant="ghost"
+              title={tooltipTitle("Paper size")}
+              className={MENU_TRIGGER_CLASS}
+            />
+          }
         >
           <MenuTriggerFace icon={<IconFile />} label="Size" />
         </DropdownMenuTrigger>

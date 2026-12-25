@@ -2,13 +2,33 @@
 
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
 import { cn } from "cn";
+import { createContext, useContext } from "react";
 
-function TooltipProvider({ delay = 0, ...props }: TooltipPrimitive.Provider.Props) {
-  return <TooltipPrimitive.Provider data-slot="tooltip-provider" delay={delay} {...props} />;
+const TooltipsDisabledContext = createContext(false);
+
+function TooltipProvider({
+  delay = 0,
+  disabled = false,
+  ...props
+}: TooltipPrimitive.Provider.Props & {
+  /** Turns off every tooltip inside the provider. */
+  disabled?: boolean;
+}) {
+  return (
+    <TooltipsDisabledContext value={disabled}>
+      <TooltipPrimitive.Provider data-slot="tooltip-provider" delay={delay} {...props} />
+    </TooltipsDisabledContext>
+  );
 }
 
-function Tooltip<Payload = unknown>({ ...props }: TooltipPrimitive.Root.Props<Payload>) {
-  return <TooltipPrimitive.Root data-slot="tooltip" {...props} />;
+function Tooltip<Payload = unknown>({
+  disabled = false,
+  ...props
+}: TooltipPrimitive.Root.Props<Payload>) {
+  const allDisabled = useContext(TooltipsDisabledContext);
+  return (
+    <TooltipPrimitive.Root data-slot="tooltip" disabled={disabled || allDisabled} {...props} />
+  );
 }
 
 /** One tooltip for many triggers (`handle` on both); see `createDropdownMenuHandle`. */

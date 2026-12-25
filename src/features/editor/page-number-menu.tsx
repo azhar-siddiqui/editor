@@ -31,6 +31,7 @@ import {
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { useTooltipTitle } from "@/hooks/use-user-settings";
 
 import {
   PAGE_NUMBER_ALIGNS,
@@ -120,6 +121,7 @@ function PositionChoices({ edge }: { edge: Edge }) {
  * the cursor; whether the first page is numbered; the number style and start; and removal.
  */
 export function PageNumberMenu({ editor }: { editor: Editor }) {
+  const tooltipTitle = useTooltipTitle();
   const position = useDocumentSettings((s) => s.pageNumbers);
   const numberFirstPage = useDocumentSettings((s) => s.numberFirstPage);
   const style = useDocumentSettings((s) => s.pageNumberStyle);
@@ -134,7 +136,7 @@ export function PageNumberMenu({ editor }: { editor: Editor }) {
           render={
             <Button
               variant="ghost"
-              title="Number the pages"
+              title={tooltipTitle("Number the pages")}
               aria-pressed={position !== "none"}
               className={MENU_TRIGGER_CLASS}
             />

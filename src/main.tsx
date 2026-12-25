@@ -1,10 +1,10 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { RouterProvider } from "@tanstack/react-router";
+import { AppTooltipProvider } from "@/components/app-tooltip-provider";
 import { AppearanceProvider } from "@/components/appearance/appearance-provider";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/toast";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { appWindow } from "@/components/title-bar/use-app-window";
 import { router } from "@/router";
 import "./styles/App.css";
@@ -14,11 +14,11 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
     <ThemeProvider defaultTheme="dark" storageKey="editor-ui-theme">
       <AppearanceProvider>
-        <TooltipProvider>
+        <AppTooltipProvider>
           <Toaster>
             <RouterProvider router={router} />
           </Toaster>
-        </TooltipProvider>
+        </AppTooltipProvider>
       </AppearanceProvider>
     </ThemeProvider>
   </React.StrictMode>,

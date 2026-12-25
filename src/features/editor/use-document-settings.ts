@@ -29,7 +29,7 @@ export interface PageMargins {
   rightMm: number;
 }
 
-export type RibbonTab = "home" | "insert" | "design" | "layout" | "view";
+export type RibbonTab = "home" | "insert" | "design" | "layout" | "view" | "settings";
 
 interface DocumentSettings extends HeaderFooterSettings {
   /** The name the user gave the document; "" while untitled. Used for exported file names. */
@@ -57,15 +57,16 @@ interface DocumentSettings extends HeaderFooterSettings {
   zoomBy: (step: 1 | -1) => void;
 }
 
+/** How the editor looks on screen; none of it changes the document. */
+export const DEFAULT_VIEW = { panelOpen: true, statusBarVisible: true, zoom: 1 };
+
 /** View and page setup for the editor, kept across reloads. */
 export const useDocumentSettings = create<DocumentSettings>()(
   persist(
     (set, get) => ({
       documentName: "",
       ribbonTab: "home",
-      panelOpen: true,
-      statusBarVisible: true,
-      zoom: 1,
+      ...DEFAULT_VIEW,
       themeId: "office",
       paragraphSpacing: "normal",
       pageSize: "a4",

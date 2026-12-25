@@ -2,6 +2,7 @@ import { cn } from "cn";
 import { IconCopy, IconMinus, IconSquare, IconX, type Icon } from "@tabler/icons-react";
 
 import { Button } from "@/components/ui/button";
+import { useTooltipTitle } from "@/hooks/use-user-settings";
 import { appWindow, type Platform } from "./use-app-window";
 
 type Props = { platform: Platform; maximized: boolean; focused: boolean };
@@ -10,6 +11,7 @@ type Control = { label: string; icon: Icon; onClick: () => void; close?: boolean
 
 /** Minimize / maximize / close for Windows and Linux. macOS keeps its native traffic lights. */
 export function WindowControls({ platform, maximized, focused }: Props) {
+  const tooltipTitle = useTooltipTitle();
   const controls: Control[] = [
     { label: "Minimize", icon: IconMinus, onClick: appWindow.minimize },
     {
@@ -29,7 +31,7 @@ export function WindowControls({ platform, maximized, focused }: Props) {
             key={label}
             variant="ghost"
             aria-label={label}
-            title={label}
+            title={tooltipTitle(label)}
             onClick={onClick}
             className={cn(
               "h-full w-11.5 rounded-none text-foreground/80 active:not-aria-[haspopup]:translate-y-0",
@@ -55,7 +57,7 @@ export function WindowControls({ platform, maximized, focused }: Props) {
           variant="secondary"
           size="icon-xs"
           aria-label={label}
-          title={label}
+          title={tooltipTitle(label)}
           onClick={onClick}
           className="rounded-full"
         >
