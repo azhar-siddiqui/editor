@@ -62,6 +62,7 @@ import { InsertTab } from "./insert-tab";
 import { FileBar, ReplaceDocumentDialog } from "./file-bar";
 import { FindBar, openFindBar } from "./find-bar";
 import { DesignTab, LayoutTab, ViewTab } from "./page-tabs";
+import { PageBackground } from "./page-background";
 import { PageMarginBand } from "./page-margin-band";
 import { PropertiesPanel } from "./properties-panel";
 import { ShortcutKeys, ToolbarButton } from "./ribbon-controls";
@@ -321,6 +322,8 @@ function DocumentCanvas({
 }) {
   const zoom = useDocumentSettings((s) => s.zoom);
   const variables = useDocumentVariables();
+  const watermark = useDocumentSettings((s) => s.watermark);
+  const border = useDocumentSettings((s) => s.pageBorder);
   const headerFooter = useHeaderFooter();
   const lines = marginBands(headerFooter);
   const editing = useHeaderFooterEditing((s) => s.editing);
@@ -367,6 +370,12 @@ function DocumentCanvas({
                       height: sheet.height,
                     }}
                   >
+                    <PageBackground
+                      width={sheet.width}
+                      height={sheet.height}
+                      watermark={watermark}
+                      border={border}
+                    />
                     {BANDS.map((band) => {
                       const line = lines[pageVariant(number)][band];
                       const box = {

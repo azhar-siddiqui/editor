@@ -1,9 +1,4 @@
-import {
-  IconFileHorizontal,
-  IconRectangleVertical,
-  IconSlash,
-  IconTrash,
-} from "@tabler/icons-react";
+import { IconFileHorizontal, IconRectangleVertical, IconTrash } from "@tabler/icons-react";
 import type { Editor } from "@tiptap/core";
 import { useId } from "react";
 import { useShallow } from "zustand/react/shallow";
@@ -56,6 +51,7 @@ import {
   type PageSizeId,
 } from "./document-presets";
 import { BandDistanceFields } from "./band-distance-fields";
+import { ColorSwatch } from "./color-swatch";
 import { NumberField } from "./number-field";
 import { parseMarginCentimetres } from "./page-margins-menu";
 import { parsePageCentimetres } from "./page-size-menu";
@@ -457,24 +453,6 @@ const COLOR_FIELDS = [
   { key: "accentColor", label: "Accent", options: TEXT_COLORS },
 ] as const;
 
-/** A color's swatch, or a crossed-out square for no color. */
-function Swatch({ color }: { color: string | null }) {
-  return color ? (
-    <span
-      aria-hidden
-      className="size-4 shrink-0 rounded-sm border border-border"
-      style={{ background: color }}
-    />
-  ) : (
-    <span
-      aria-hidden
-      className="flex size-4 shrink-0 items-center justify-center rounded-sm border border-border text-muted-foreground"
-    >
-      <IconSlash className="size-3.5" />
-    </span>
-  );
-}
-
 function ColorSelect({
   label,
   options,
@@ -504,7 +482,7 @@ function ColorSelect({
           <SelectValue>
             {(current: string) => (
               <>
-                <Swatch color={current === NO_COLOR ? null : current} />
+                <ColorSwatch color={current === NO_COLOR ? null : current} />
                 {items.find((item) => item.value === current)?.label ?? "No color"}
               </>
             )}
@@ -513,7 +491,7 @@ function ColorSelect({
         <SelectContent>
           {items.map((item) => (
             <SelectItem key={item.value} value={item.value}>
-              <Swatch color={item.value === NO_COLOR ? null : item.value} />
+              <ColorSwatch color={item.value === NO_COLOR ? null : item.value} />
               {item.label}
             </SelectItem>
           ))}

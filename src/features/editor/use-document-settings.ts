@@ -10,6 +10,7 @@ import {
   PARAGRAPH_SPACINGS,
   ZOOM_LEVELS,
   type Orientation,
+  type PageBorderId,
   type PageMarginId,
   type PageSizeId,
   type ParagraphSpacingId,
@@ -59,9 +60,28 @@ interface DocumentSettings extends HeaderFooterSettings {
   textColor: string | null;
   /** Headings and links. */
   accentColor: string | null;
+  /** Pale diagonal text behind every page; "" for none. */
+  watermark: string;
+  pageBorder: PageBorderId;
   set: (patch: Partial<Omit<DocumentSettings, "set" | "zoomBy">>) => void;
   /** Steps through ZOOM_LEVELS: 1 zooms in, -1 zooms out. */
   zoomBy: (step: 1 | -1) => void;
+}
+
+/** The page colors offered before version 1 of the saved settings, and the nearest new ones. */
+const OLD_PAGE_COLORS: Record<string, string> = {
+  "color-mix(in oklab, var(--primary) 12%, var(--card))": "var(--page-lavender)",
+  "color-mix(in oklab, var(--warning) 20%, var(--card))": "var(--page-cream)",
+  "color-mix(in oklab, var(--success) 16%, var(--card))": "var(--page-mint)",
+  "color-mix(in oklab, var(--info) 16%, var(--card))": "var(--page-sky)",
+  "color-mix(in oklab, var(--destructive) 12%, var(--card))": "var(--page-rose)",
+  "var(--muted)": "var(--page-gray)",
+};
+
+export function replaceOldPageColor(stored: unknown) {
+  const settings = stored as Partial<DocumentSettings>;
+  const color = settings.pageColor;
+  return color ? { ...settings, pageColor: OLD_PAGE_COLORS[color] ?? color } : settings;
 }
 
 /** How the editor looks on screen; none of it changes the document. */
@@ -84,6 +104,8 @@ export const useDocumentSettings = create<DocumentSettings>()(
       pageColor: null,
       textColor: null,
       accentColor: null,
+      watermark: "",
+      pageBorder: "none",
       differentFirstPage: false,
       differentOddEven: false,
       firstHeader: { text: "", align: "left" },
@@ -113,6 +135,9 @@ export const useDocumentSettings = create<DocumentSettings>()(
     }),
     {
       name: "editor-settings",
+      version: 1,
+      migrate: (stored, version) =>
+        (version < 1 ? replaceOldPageColor(stored) : stored) as DocumentSettings,
       partialize: ({ set: _set, zoomBy: _zoomBy, ...settings }) => settings,
     },
   ),

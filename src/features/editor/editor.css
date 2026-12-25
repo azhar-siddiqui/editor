@@ -653,9 +653,9 @@
     background: none !important;
   }
 
-  /* The page color fills each sheet, margins included (set by preparePrint). */
+  /* The page background, where @page can't draw it (set by preparePrint). */
   html {
-    background: var(--doc-print-page-color, none) !important;
+    background: var(--doc-print-background, none) !important;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }

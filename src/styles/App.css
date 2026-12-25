@@ -11,6 +11,12 @@
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --font-heading: var(--font-sans);
   --font-sans: var(--app-font);
+  --color-page-cream: var(--page-cream);
+  --color-page-mint: var(--page-mint);
+  --color-page-sky: var(--page-sky);
+  --color-page-lavender: var(--page-lavender);
+  --color-page-rose: var(--page-rose);
+  --color-page-gray: var(--page-gray);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -95,6 +101,14 @@
   --warning: oklch(0.64 0.16 62);
   --info: oklch(0.56 0.18 245);
 
+  /* Page colors (Design › Page color): pale enough that text stays readable. */
+  --page-cream: oklch(0.973 0.027 90);
+  --page-mint: oklch(0.968 0.013 155);
+  --page-sky: oklch(0.96 0.015 250);
+  --page-lavender: oklch(0.955 0.019 295);
+  --page-rose: oklch(0.957 0.012 17);
+  --page-gray: oklch(0.958 0 0);
+
   --border: oklch(0.915 0.008 var(--brand-hue));
   --input: oklch(0.895 0.01 var(--brand-hue));
   --ring: oklch(0.6 0.2 var(--brand-hue));
@@ -138,6 +152,13 @@
   --success: oklch(0.72 0.15 160);
   --warning: oklch(0.79 0.15 75);
   --info: oklch(0.72 0.14 245);
+
+  --page-cream: oklch(0.27 0.025 90);
+  --page-mint: oklch(0.27 0.025 155);
+  --page-sky: oklch(0.27 0.03 250);
+  --page-lavender: oklch(0.27 0.035 295);
+  --page-rose: oklch(0.27 0.03 17);
+  --page-gray: oklch(0.27 0 0);
 
   --border: oklch(1 0 0 / 7%);
   --input: oklch(1 0 0 / 12%);
@@ -184,6 +205,12 @@
     --success: oklch(0.57 0.14 158);
     --warning: oklch(0.64 0.16 62);
     --info: oklch(0.56 0.18 245);
+    --page-cream: oklch(0.973 0.027 90);
+    --page-mint: oklch(0.968 0.013 155);
+    --page-sky: oklch(0.96 0.015 250);
+    --page-lavender: oklch(0.955 0.019 295);
+    --page-rose: oklch(0.957 0.012 17);
+    --page-gray: oklch(0.958 0 0);
     --border: oklch(0.915 0.008 var(--brand-hue));
     --input: oklch(0.895 0.01 var(--brand-hue));
     --ring: oklch(0.6 0.2 var(--brand-hue));
