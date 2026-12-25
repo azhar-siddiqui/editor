@@ -29,7 +29,9 @@ it("prints each kind of page's header at its distance from the edge", () => {
     marginBottom: 96,
     marginLeft: 96,
     marginRight: 96,
-    variables: {},
+    variables: { "--doc-page-color": "#fef9e8" },
+    watermark: "A & B",
+    pageBorder: "double",
     margins: marginBands(settings),
     headerOffset: 47,
     footerOffset: 30,
@@ -38,6 +40,10 @@ it("prints each kind of page's header at its distance from the edge", () => {
     pageNumberStart: 1,
     fieldLabels: [],
   });
+  // happy-dom has no margin boxes, like WebKit: the background repeats on <html> there.
+  expect(document.documentElement.style.getPropertyValue("--doc-print-background")).toMatch(
+    /^#fef9e8 url\(.*0 0 \/ 100% auto repeat-y$/,
+  );
   const css = document.querySelector("#doc-print-root style")?.textContent ?? "";
   const first = css.slice(css.indexOf("@page :first"));
   expect(first).toContain(
@@ -52,4 +58,11 @@ it("prints each kind of page's header at its distance from the edge", () => {
   expect(css).toContain(
     '@bottom-left { content: "Page " counter(page, decimal) " of " counter(pages); vertical-align: bottom; padding-bottom: 30px;',
   );
+  // The page background covers the sheet of each orientation.
+  const landscape = css.slice(css.indexOf("@page doc-landscape"));
+  expect(landscape).toContain("background-color: #fef9e8;");
+  const image = decodeURIComponent(/svg\+xml,([^"]*)/.exec(landscape)?.[1] ?? "");
+  expect(image).toContain('width="1123" height="794"');
+  expect(image).toContain(">A &#38; B</text>");
+  expect(image.match(/<rect/g)).toHaveLength(2);
 });

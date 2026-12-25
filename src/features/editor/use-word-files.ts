@@ -74,6 +74,8 @@ export function useWordFiles(editor: Editor) {
         pageColor: settings.pageColor,
         textColor: settings.textColor,
         accentColor: settings.accentColor,
+        watermark: settings.watermark,
+        pageBorder: settings.pageBorder,
         headingFont: theme?.headingFont ?? "Calibri",
         bodyFont: theme?.bodyFont ?? "Calibri",
         paragraphSpacingEm: Number.parseFloat(spacing.value),

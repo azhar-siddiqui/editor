@@ -27,6 +27,7 @@ import {
 } from "./extensions";
 import { importDocx } from "./import-docx";
 import { INITIAL_CONTENT } from "./initial-content";
+import { useDocumentSettings } from "./use-document-settings";
 
 const SETUP = {
   title: "T",
@@ -354,6 +355,53 @@ describe("word round trip", () => {
     const styles = strFromU8(files["word/styles.xml"]!);
     expect(styles).toMatch(/w:color w:val="333333"/i);
     expect(styles).toMatch(/w:color w:val="0055aa"/i);
+  });
+
+  it("exports page borders and a watermark, with or without headers", async () => {
+    const unzip = async (extra: Partial<Parameters<typeof exportDocx>[0]>) => {
+      const blob = await exportDocx({
+        ...SETUP,
+        doc: make("<p>Hi</p>").getJSON(),
+        watermark: 'A & "B"',
+        pageBorder: "double",
+        ...extra,
+      });
+      const files = unzipSync(new Uint8Array(await blob.arrayBuffer()));
+      return Object.entries(files).map(([name, data]) => ({ name, xml: strFromU8(data) }));
+    };
+    const isHeader = ({ name }: { name: string }) => /word\/header\d+\.xml/.test(name);
+
+    const plain = await unzip({});
+    const body = plain.find(({ name }) => name === "word/document.xml")!.xml;
+    expect(body).toMatch(/<w:pgBorders[^>]*w:offsetFrom="page"/);
+    expect(body).toMatch(/<w:top w:val="double"[^>]*w:space="24"/);
+    expect(plain.filter(isHeader)).toHaveLength(1);
+
+    const settings = {
+      ...useDocumentSettings.getInitialState(),
+      headerText: "Report",
+      differentFirstPage: true,
+      differentOddEven: true,
+    };
+    const headers = (
+      await unzip({
+        headerFooter: {
+          margins: marginBands(settings),
+          headerOffset: 47,
+          footerOffset: 47,
+          oddEven: true,
+          differentFirst: true,
+          pageNumberStyle: "decimal",
+          pageNumberStart: 1,
+        },
+      })
+    ).filter(isHeader);
+    expect(headers).toHaveLength(3);
+    for (const { xml } of headers) {
+      const shapes = new DOMParser().parseFromString(xml, "text/xml");
+      expect(shapes.querySelector("parsererror")).toBeNull();
+      expect(xml).toMatch(/<v:textpath[^>]*string="A &(amp|#38); &(quot|#34);B&(quot|#34);"/);
+    }
   });
 
   it("exports a landscape section between portrait pages", async () => {

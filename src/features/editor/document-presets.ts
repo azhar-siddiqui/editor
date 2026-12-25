@@ -339,15 +339,35 @@ export const HIGHLIGHT_COLORS: ColorOption[] = [
   { label: "Brand", value: "color-mix(in oklch, var(--primary) 25%, transparent)" },
 ];
 
-/** Page colors (properties panel › Colors): light tints of the card, so text stays readable. */
+/** Page colors (Design › Page color): pale tokens, so text stays readable. */
 export const PAGE_COLORS: ColorOption[] = [
-  { label: "Brand", value: "color-mix(in oklab, var(--primary) 12%, var(--card))" },
-  { label: "Orange", value: "color-mix(in oklab, var(--warning) 20%, var(--card))" },
-  { label: "Green", value: "color-mix(in oklab, var(--success) 16%, var(--card))" },
-  { label: "Blue", value: "color-mix(in oklab, var(--info) 16%, var(--card))" },
-  { label: "Red", value: "color-mix(in oklab, var(--destructive) 12%, var(--card))" },
-  { label: "Gray", value: "var(--muted)" },
+  { label: "Cream", value: "var(--page-cream)" },
+  { label: "Mint", value: "var(--page-mint)" },
+  { label: "Sky", value: "var(--page-sky)" },
+  { label: "Lavender", value: "var(--page-lavender)" },
+  { label: "Rose", value: "var(--page-rose)" },
+  { label: "Gray", value: "var(--page-gray)" },
 ];
+
+/** Watermark texts (Design › Watermark); any other text is a custom watermark. */
+export const WATERMARKS = [
+  { label: "Confidential", text: "CONFIDENTIAL" },
+  { label: "Draft", text: "DRAFT" },
+  { label: "Do not copy", text: "DO NOT COPY" },
+  { label: "Sample", text: "SAMPLE" },
+  { label: "Urgent", text: "URGENT" },
+] as const;
+
+/** Page borders (Design › Page borders): line width and dashes in CSS px. */
+export const PAGE_BORDERS = [
+  { id: "thin", label: "Thin", width: 1 },
+  { id: "thick", label: "Thick", width: 3 },
+  { id: "double", label: "Double", width: 1 },
+  { id: "dashed", label: "Dashed", width: 1.5, dash: "8 5" },
+  { id: "dotted", label: "Dotted", width: 2, dash: "2 4" },
+] as const satisfies readonly { id: string; label: string; width: number; dash?: string }[];
+
+export type PageBorderId = (typeof PAGE_BORDERS)[number]["id"] | "none";
 
 /** Paragraph styles shown in the Home tab gallery and the properties panel. */
 export type StyleId =
