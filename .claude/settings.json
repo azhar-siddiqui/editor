@@ -1,4 +1,45 @@
 {
+  "disableSkillShellExecution": true,
+  "permissions": {
+    "deny": [
+      "Read(./**/.env)",
+      "Read(./**/.env.*)",
+      "Read(./**/*.env)",
+      "Read(./**/.envrc)",
+      "Bash(npx shadcn*)",
+      "Bash(npx * shadcn*)",
+      "Bash(pnpm dlx shadcn*)",
+      "Bash(pnpx shadcn*)",
+      "Bash(bunx shadcn*)",
+      "Bash(bunx * shadcn*)",
+      "Bash(vp dlx shadcn*)",
+      "Bash(vp dlx * shadcn*)",
+      "Bash(vpx shadcn@*)",
+      "Bash(vpx -p *)",
+      "Bash(vpx --package*)",
+      "Bash(pnpm dlx * shadcn*)",
+      "Bash(npm exec *shadcn*)",
+      "Bash(npm x *shadcn*)",
+      "Bash(yarn dlx *shadcn*)",
+      "Bash(pnpx * shadcn*)",
+      "Bash(bun x *shadcn*)",
+      "Bash(vpx * shadcn@*)"
+    ],
+    "ask": [
+      "Bash(vpx shadcn *)",
+      "Bash(pnpm dlx skills *)",
+      "Bash(npx skills *)",
+      "Bash(npx * skills *)",
+      "Bash(vpx skills *)",
+      "Bash(vpx skills@*)",
+      "Bash(npx skills@*)",
+      "Bash(npx * skills@*)",
+      "Bash(pnpm dlx skills@*)",
+      "Bash(npm exec *skills*)",
+      "Bash(yarn dlx *)",
+      "Bash(vp dlx *)"
+    ]
+  },
   "hooks": {
     "PostToolUse": [
       {

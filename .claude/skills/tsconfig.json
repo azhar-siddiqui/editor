@@ -1,0 +1,10 @@
+{
+  // Editor support only: lets example files in installed skills resolve `@/*`.
+  // The skills themselves must stay as upstream wrote them (see AGENTS.md).
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    // Upstream code is not written for this stricter setting.
+    "noUncheckedIndexedAccess": false
+  },
+  "include": ["shadcn/assets/**/*.ts", "shadcn/assets/**/*.tsx", "../../src/vite-env.d.ts"]
+}
