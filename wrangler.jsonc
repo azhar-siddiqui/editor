@@ -3,11 +3,6 @@
   // Must match the Worker name in the Cloudflare dashboard.
   "name": "editor",
   "compatibility_date": "2026-12-01",
-  // Build the site before every deploy and preview. Without this, Cloudflare has no `dist` to
-  // upload unless a build command is also set in the dashboard.
-  "build": {
-    "command": "pnpm run build",
-  },
   // Static site only: upload the Vite build, with no Worker script.
   "assets": {
     "directory": "./dist",
